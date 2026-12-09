@@ -1073,7 +1073,8 @@ async function handleClick(ev){if(Date.now()<badgeOrderSuppressUntil&&ev.target.
     const owner=button.dataset.work?byId(button.dataset.work):null;
     rvResetCharacterContext(owner?.id||null);UI.characterReturn=owner?.id||null;UI.posterEditor=false;UI.posterDraft=null;renderCharacterProfile(id);return;
   }
-  if(a==='rv214-open-appearance'){const c=characterById(id),e=byId(button.dataset.work);if(!c||!e)return;rvResetCharacterContext(e.id);renderCharacterProfile(c.id);return}
+  if(a==='rv215-open-rank'){button.closest('[data-rv-rank]')?.querySelector('.rv-rank-name, .character-rank-name')?.click();return}
+  if(a==='rv214-open-appearance'){const c=characterById(id),e=byId(button.dataset.work);if(!c||!e)return;rvResetCharacterContext(e.id);renderCharacterProfile(c.id);if(button.dataset.season!==undefined){const season=button.dataset.season;$('#modal-layer [data-action=rv-interpret]')?.click();$('#rv-interpret-form')?.elements['season-'+season]?.focus();}return}
   if(a==='rv214-character-general'){rvResetCharacterContext();renderCharacterProfile(UI.characterId);return}
   if(a==='character-back'){const e=byId(UI.characterReturn);if(e){UI.detail=e;UI.detailEdit=false;UI.characterId=null;UI.posterEditor=false;rvResetCharacterContext();renderDetailModal()}else closeModal();return}
   if(a==='toggle-character-star'){const c=characterById(UI.characterId);if(!c)return;c.starred=!c.starred;c.updatedAt=ISO();await saveStore();render();renderCharacterProfile(c.id);return}
@@ -1542,10 +1543,33 @@ function rv214WorkRows(c,includeEmpty=false){const ids=[...new Set([...(c.appear
 function rv214ReservedColor(hex){if(!/^#[0-9a-f]{6}$/i.test(hex||''))return false;const {h,s,v}=qualityColorRgbToHsv(qualityColorHexToRgb(hex));return h>=32&&h<=61&&s>=.16&&v>=.35;}
 function rv214Color(hex){return /^#[0-9a-f]{6}$/i.test(hex||'')&&!rv214ReservedColor(hex)?hex:'#B6A5F5';}
 function rv214VisIcon(kind){return kind==='custom'?'<svg class="vis-icon rv214-custom-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.4 22.6 12 12 22.6 1.4 12Z" fill="currentColor" fill-opacity=".10" stroke="currentColor" stroke-width="1.35"/><path d="M12 5 14 10 19 12 14 14 12 19 10 14 5 12 10 10Z" fill="currentColor"/></svg>':'<svg class="vis-icon rv214-interpret-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 15.5 8.5 22 12 15.5 15.5 12 23 8.5 15.5 2 12 8.5 8.5Z" fill="currentColor"/><path d="M12 1 12 12 2 12 8.5 8.5Z M12 12 22 12 15.5 15.5 12 23Z" fill="#fff" opacity=".4"/></svg>';}
-function rv214RankQualities(c){const ids=(c.qualities||[]).filter(id=>QUALITIES.some(q=>q.id===id)||cleanCharacterCustom(c.qualityCustom).some(q=>'custom:'+q.id===id));const first=ids.slice(0,4),rest=ids.slice(4);return `${qualityList({...c,qualities:first},false)}${rest.length?`<details class="rv214-quality-more"><summary>+${rest.length}</summary>${qualityList({...c,qualities:rest},false)}</details>`:''}`;}
-function rv214WorkVariants(c){const rows=rv214WorkRows(c);if(rows.length<2)return '';return `<details class="rv214-variants"><summary><span class="rv214-stack">${rows.slice(0,3).map(({e})=>`<span>${poster(e)}</span>`).join('')}</span><span>${rows.length} apariciones</span><span class="rv214-chevron">⌄</span></summary><div class="rv214-variant-content">${rows.map(({e,n})=>`<button type="button" class="rv214-variant-option" data-action="rv214-open-appearance" data-id="${esc(c.id)}" data-work="${esc(e.id)}"><span class="rv214-option-photo">${poster(e)}</span><span><strong>${esc(e.title)}</strong><small>${rvVis(n)}${n===rv214Best(c)?' · Mejor':''}</small></span></button>`).join('')}</div></details>`;}
-function rv214CustomVariants(t,m,info){const xs=info.variants;if(xs.length<2)return '';return `<details class="rv214-variants rv214-custom-variants"><summary><span class="rv214-stack">${xs.slice(0,3).map(c=>`<span>${poster({...c,title:c.name})}</span>`).join('')}</span><span>${xs.length} variantes</span><span class="rv214-chevron">⌄</span></summary><div class="rv214-variant-content">${xs.map(c=>`<button type="button" class="rv214-variant-option ${c.id===info.photo?.id?'selected':''}" data-action="rv-variant" data-id="${esc(m.id)}" data-variant="${esc(c.id)}"><span class="rv214-option-photo">${poster({...c,title:c.name})}</span><span><strong>${esc(c.name)}</strong><small>${c.id===info.photo?.id?'Principal':esc((c.appearances||[]).map(byId).filter(Boolean).map(e=>e.title).join(' · ')||'Elegir variante')}</small></span></button>`).join('')}</div></details>`;}
-// Hover reveals variants; click and keyboard remain available on touch and keyboard.
-document.addEventListener('pointerover',e=>{const d=e.target.closest('.rv214-variants');if(!d||e.pointerType!=='mouse'||d.contains(e.relatedTarget))return;if(!d.open){d.open=true;d.dataset.hoverOpen='1';}});
-document.addEventListener('pointerout',e=>{const d=e.target.closest('.rv214-variants');const row=e.target.closest('[data-rv-rank]');if(row&&!row.contains(e.relatedTarget)){for(const el of row.querySelectorAll('.rv214-variants[data-hover-open]')){el.open=false;delete el.dataset.hoverOpen;}}});
-document.addEventListener('click',e=>{const d=e.target.closest('.rv214-variants summary')?.parentElement;if(d?.dataset.hoverOpen){e.preventDefault();delete d.dataset.hoverOpen;}});
+function rv214RankQualities(c){
+ const custom=cleanCharacterCustom(c.qualityCustom),ids=(c.qualities||[]).filter(id=>QUALITIES.some(q=>q.id===id)||custom.some(q=>'custom:'+q.id===id));
+ const limit=ids.length>4?3:4,first=ids.slice(0,limit),rest=ids.length-first.length;
+ return `${qualityList({...c,qualities:first},false)}${rest?`<button type="button" class="rv215-quality-count" data-action="rv215-open-rank" aria-label="Ver ${rest} cualidades más en la ficha" title="Ver todas las cualidades">+${rest}</button>`:''}`;
+}
+// Explicit season ratings are separate display pieces; the underlying general/actor rules stay intact.
+function rv215Appearances(c){
+ const all=rvCleanInterpretations(c.interpretations),rows=[];
+ for(const {e,n} of rv214WorkRows(c,true)){
+   const seasons=all.filter(x=>x.entryId===e.id&&x.season!==null&&x.vis>0);
+   const general=all.find(x=>x.entryId===e.id&&x.season===null);
+   if(!seasons.length||general?.vis>0)rows.push({e,n:seasons.length?general.vis:n,season:null,title:e.title});
+   for(const x of seasons)rows.push({e,n:x.vis,season:x.season,title:e.title+' · Temporada '+x.season});
+ }
+ return rows.sort((a,b)=>b.n-a.n);
+}
+function rv215Score(n){
+ const {classic,sublime}=rvCounts(n);
+ return `<span class="rv215-score" aria-label="${classic} clásicos, ${sublime} sublimes">${classic&&sublime<10?`<span class="rv215-classic">${rv214VisIcon('interpretation')}<b>${classic}</b></span>`:''}${sublime?`<span class="rv215-sublime">${rvEvolvingIcon}<b>${sublime}</b></span>`:''}${!n?'<small>Sin Vis</small>':''}</span>`;
+}
+function rv214WorkVariants(c){
+ const rows=rv215Appearances(c),visible=rows.filter(x=>x.n>0).slice(0,5),more=rows.length-visible.length;
+ if(!rows.length)return '';
+ return `<div class="rv215-appearance-lane" role="group" aria-label="Apariciones destacadas">${visible.map(({e,n,season,title})=>`<button type="button" class="rv215-appearance-card ${n>10?'rv215-has-sublime':''}" data-action="rv214-open-appearance" data-id="${esc(c.id)}" data-work="${esc(e.id)}" ${season!==null?`data-season="${season}"`:''} aria-label="${esc(title)} · ${rvCounts(n).classic} clásicos, ${rvCounts(n).sublime} sublimes" title="${esc(title)}"><span class="rv215-lift"><span class="rv215-flip"><span class="rv215-face rv215-front">${poster(e)}${season!==null?`<small class="rv215-season">T${season}</small>`:''}</span><span class="rv215-face rv215-back">${rv215Score(n)}</span></span></span></button>`).join('')}${more?`<button type="button" class="rv215-more-appearances" data-action="open-character" data-id="${esc(c.id)}" title="${more} apariciones más · Abrir personaje" aria-label="Ver ${more} apariciones más">+${more}</button>`:''}</div>`;
+}
+function rv214CustomVariants(t,m,info){
+ const xs=info.variants;if(xs.length<2)return '';
+ return `<div class="rv215-custom-lane" role="group" aria-label="Variantes de ${esc(info.sub||info.name)}">${xs.map(c=>`<button type="button" class="rv215-custom-card ${c.id===info.photo?.id?'selected':''}" data-action="rv-variant" data-id="${esc(m.id)}" data-variant="${esc(c.id)}" aria-pressed="${c.id===info.photo?.id}" title="${esc(c.name)}" aria-label="Elegir variante ${esc(c.name)}"><span class="rv215-custom-art">${poster({...c,title:c.name})}</span><span class="rv215-custom-name">${esc(c.name)}</span>${c.id===info.photo?.id?'<span class="rv215-custom-active" aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
+}
+

@@ -1740,3 +1740,29 @@ body.discover-drawer-open{overflow:hidden}.discover-drawer{position:fixed;inset:
 /* 2.16 · Restore the original unobscured variant portraits. */
 .rv-rank .rv-custom-center>.rv-variants{grid-column:2;grid-row:1}
 @media(max-width:760px){.rv-rank .rv-custom-center.rv-has-variants>.rv-variants{grid-column:1;grid-row:2}}
+
+/* 2.17: assigned character qualities and local library search. */
+.rv1-character-profile .rv217-character-hero{grid-template-columns:180px minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+.rv217-assigned-qualities{min-width:0;padding:6px 0 0;align-self:start}
+.rv217-assigned-qualities h3{font-size:15px;margin:0 0 14px;color:var(--text)}
+.rv217-assigned-qualities .character-quality-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.rv217-assigned-qualities.rv217-few .character-quality-list{grid-template-columns:1fr;gap:10px}
+.rv217-assigned-qualities .character-quality-badge{min-width:0;max-width:100%;width:100%;white-space:normal;font-size:12px;padding:10px 9px;gap:7px;min-height:39px;overflow:visible;line-height:1.3}
+.rv217-assigned-qualities .character-quality-badge>span:not(.quality-description):not(.quality-custom-emoji){min-width:0;overflow-wrap:anywhere}
+.rv217-assigned-qualities.rv217-few .character-quality-badge{font-size:14px;padding:12px 14px;min-height:44px}
+.rv217-assigned-qualities.rv217-many .character-quality-badge{font-size:11px;padding:7px;min-height:32px;gap:5px}
+.rv217-assigned-qualities .quality-description{left:auto;right:0;bottom:auto;top:calc(100% + 5px);min-width:0;max-width:min(245px,75vw)}
+.rv217-assigned-qualities .character-quality-badge:is(:hover,:focus-within){z-index:3}
+.rv217-character-hero .rv-vis-picker{min-width:0;padding-inline:12px}
+.rv217-character-hero .rv-single-picker .vis-button{min-width:0;padding-inline:0}
+.rv217-library-filters{flex-wrap:wrap;gap:10px;align-items:center}
+.rv217-library-search{display:flex;align-items:center;gap:9px;min-width:min(215px,100%);flex:1 1 240px;max-width:340px;margin-left:auto;padding:8px 12px;border:1px solid #514263;border-radius:9px;background:#211b31;color:#c09bff;min-height:39px}
+.rv217-library-search:focus-within{border-color:#b28aef;box-shadow:0 0 12px #b28aef20}
+.rv217-library-search svg{flex:none}
+.rv217-library-search input{min-width:0;width:100%;border:0;background:none;color:var(--text);outline:none;font-size:13px}
+.rv217-library-search input:focus-visible{outline:none}
+.rv217-library-search input::placeholder{color:var(--muted)}
+@media(max-width:1050px){.rv1-character-profile .rv217-character-hero{grid-template-columns:160px minmax(0,1fr);gap:18px}.rv217-assigned-qualities{grid-column:1/-1}.rv217-assigned-qualities .character-quality-list,.rv217-assigned-qualities.rv217-few .character-quality-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}}
+@media(max-width:650px){.rv1-character-profile .rv217-character-hero{grid-template-columns:98px minmax(0,1fr);gap:13px}.rv217-assigned-qualities .character-quality-list,.rv217-assigned-qualities.rv217-few .character-quality-list{grid-template-columns:repeat(2,minmax(0,1fr))}.rv217-assigned-qualities .character-quality-badge{font-size:11px;padding:7px}.rv217-assigned-qualities.rv217-few .character-quality-badge{font-size:12px;padding:9px}.rv217-character-hero .rv-vis-picker{padding-inline:6px}.rv217-character-hero .rv-single-picker .vis-icon{width:100%;max-width:20px;height:auto}.rv217-library-search{flex-basis:100%;max-width:none;margin-left:0}.rv217-assigned-qualities .quality-description{right:auto;left:0;max-width:min(165px,43vw)}}
+
+@media(max-width:650px){.rv217-assigned-qualities .character-quality-badge:nth-child(even) .quality-description{left:auto;right:0}}

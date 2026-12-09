@@ -1727,7 +1727,6 @@ body.discover-drawer-open{overflow:hidden}.discover-drawer{position:fixed;inset:
 .rv215-custom-art{display:block;width:100%;height:100%;overflow:hidden;border-radius:4px;pointer-events:none}
 .rv215-custom-card.selected{border-color:#dbb6fa;box-shadow:0 0 0 1px #c99bf3,0 3px 10px #c490eb35}
 .rv215-custom-active{position:absolute;right:0;bottom:0;background:#53396d;color:#f0d9ff;font-size:10px;padding:2px 4px;border-radius:5px 0 5px 0;pointer-events:none}
-.rv215-custom-name{position:absolute;inset:auto 2px 2px;max-height:100%;padding:4px 2px;background:#170f24e8;color:#eee1fb;font-size:9px;line-height:1.15;overflow-wrap:anywhere;text-align:center;opacity:0;transform:translateY(3px);transition:opacity .2s,transform .2s;pointer-events:none;border-radius:4px}
 .rv215-custom-card:is(:hover,:focus-visible){transform:translateY(-5px);border-color:#dec0f9;box-shadow:0 5px 12px #0b061a9c}.rv215-custom-card:is(:hover,:focus-visible) .rv215-custom-name{opacity:1;transform:translateY(0)}.rv215-custom-card:is(:hover,:focus-visible) .rv215-custom-active{opacity:0}
 @media(max-width:1250px){.rv-rank .rv-character-center.rv-has-variants{grid-template-columns:minmax(0,1fr);gap:4px}.rv215-appearance-lane{border-left:0;padding-left:2px}.rv-rank .rv-custom-center.rv-has-variants{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}}
 @media(max-width:760px){.rv-rank .rv-character-center.rv-has-variants,.rv-rank .rv-custom-center.rv-has-variants{grid-template-columns:minmax(0,1fr);gap:5px}.rv-rank .rv-character-center,.rv-rank .rv-custom-center{min-height:0}.rv215-appearance-lane,.rv215-custom-lane{padding:8px 0 3px;gap:6px}.rv215-appearance-card{width:38px;height:56px}.rv215-custom-card{width:48px;height:65px;flex-basis:48px}}
@@ -1737,4 +1736,7 @@ body.discover-drawer-open{overflow:hidden}.discover-drawer{position:fixed;inset:
 .rv-rank .rv-character-center>.rv214-quality-zone,.rv-rank .rv-custom-center>.rv214-quality-zone{grid-column:1;grid-row:1}
 @media(max-width:1250px){.rv-rank .rv-character-center.rv-has-variants>.rv215-appearance-lane{grid-column:1;grid-row:2}}
 @media(max-width:760px){.rv-rank .rv-custom-center.rv-has-variants>.rv215-custom-lane{grid-column:1;grid-row:2}}
-.rv215-custom-name{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:normal;word-break:normal}
+
+/* 2.16 · Restore the original unobscured variant portraits. */
+.rv-rank .rv-custom-center>.rv-variants{grid-column:2;grid-row:1}
+@media(max-width:760px){.rv-rank .rv-custom-center.rv-has-variants>.rv-variants{grid-column:1;grid-row:2}}

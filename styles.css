@@ -1791,3 +1791,10 @@ body.discover-drawer-open{overflow:hidden}.discover-drawer{position:fixed;inset:
 @media(prefers-reduced-motion:reduce){.rv218-role-wings,.rv218-role-portrait{transition:none}.rv218-catalog-panel{animation:none}}
 
 @media(min-width:761px){.rv218-role-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:18px}.rv218-role{flex:0 1 350px;max-width:100%}.rv218-role-stage{grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);min-height:164px}.rv218-role-portrait{width:112px;height:164px}.rv218-role-wings .rv215-appearance-card{width:46px;height:68px}.modal.quality-modal.rv218-catalog-open,.modal.narrow.rv218-catalog-open{width:min(960px,100%)}}
+
+/* 2.19 — Display and reorder above; edit assigned qualities below. */
+.rv219-custom-tools{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.rv219-custom-tools:empty{display:none}.rv219-custom-tools .custom-quality-item{min-height:46px}.rv219-custom-tools .custom-quality-name small{overflow-wrap:anywhere}
+.rv219-legacy{margin:16px 0 8px}.rv219-legacy h4{margin:0 0 5px;font-size:13px}.rv219-legacy .small-text{margin:0 0 9px}
+.rv218-actor-info h2 .character-name-star{display:inline-block;vertical-align:baseline;margin-left:7px;font-size:.69em;line-height:1;white-space:nowrap}
+.rv218-role{padding-bottom:17px}.rv218-role .rv218-role-star{right:-5px;top:-7px}

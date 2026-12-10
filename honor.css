@@ -88,3 +88,62 @@
 
 /* 2.11 — cada familia de distinciones conserva su propia jerarquía. */
 .honor-merit-section+.honor-merit-section{margin-top:34px;padding-top:24px;border-top:1px solid #bfa0e327}
+
+/* 2.20 · Four display languages. No background scene, extra rankings or data. */
+.honor-gallery{overflow:visible;min-height:60vh;padding-inline:clamp(4px,1.5vw,20px)}
+.honor-gallery .honor-toolbar{margin-bottom:18px}
+.honor-gallery .honor-grid{gap:34px clamp(18px,3vw,46px);padding:25px 4px 35px}
+.honor-gallery .honor-piece{cursor:pointer;position:relative;transition:opacity .25s}
+.honor-gallery .honor-piece:focus-visible{outline:2px solid var(--honor-color);outline-offset:10px;border-radius:8px}
+.honor-gallery .honor-object{transform:translate3d(0,0,0);transition:transform .32s cubic-bezier(.2,.75,.25,1),box-shadow .32s;will-change:transform}
+.honor-gallery .honor-piece:is(:hover,:focus-visible) .honor-object{transform:translate3d(0,-7px,0)}
+/* Excellence — an actual beveled display frame, same size and weight for every work. */
+.honor-gallery.excelencia .honor-piece{width:clamp(132px,17%,205px);gap:12px}
+.honor-gallery.excelencia .honor-object{border:1px solid #efb9dc;background:linear-gradient(135deg,#b77b9e,#3a283f 28%,#201628 74%,#b17a9b);padding:6px;border-radius:9px;box-shadow:0 0 0 2px #f3afd617,0 13px 26px #0008,0 0 25px #f3afd61b;box-sizing:border-box}
+.honor-gallery.excelencia .honor-object .honor-art{border:1px solid #f0b8d65c;border-radius:4px;box-sizing:border-box}
+.rv220-frame-corners{position:absolute;inset:3px;pointer-events:none;z-index:2}
+.rv220-frame-corners i{position:absolute;width:13px;height:13px;border-color:#ffe0f1;border-style:solid;border-width:0;opacity:.78}
+.rv220-frame-corners i:nth-child(1){top:0;left:0;border-top-width:1px;border-left-width:1px;border-radius:5px 0 0 0}.rv220-frame-corners i:nth-child(2){top:0;right:0;border-top-width:1px;border-right-width:1px;border-radius:0 5px 0 0}.rv220-frame-corners i:nth-child(3){bottom:0;left:0;border-bottom-width:1px;border-left-width:1px;border-radius:0 0 0 5px}.rv220-frame-corners i:nth-child(4){bottom:0;right:0;border-bottom-width:1px;border-right-width:1px;border-radius:0 0 5px 0}
+.honor-gallery.excelencia .honor-piece:is(:hover,:focus-visible) .honor-object{box-shadow:0 0 0 2px #f3afd62a,0 17px 34px #0009,0 0 28px #f3afd64d}
+.honor-gallery.excelencia .honor-front,.honor-gallery.excelencia .honor-backface{border:2px solid #efb9dc;box-shadow:0 0 0 4px #f3afd618,0 20px 44px #0008,0 0 32px #f3afd626}
+.honor-gallery.excelencia .honor-backface{background:radial-gradient(ellipse at 50% 38%,#673e59 0,#332036 44%,#1c1424 85%)}
+.honor-gallery.excelencia .honor-score{font-family:Georgia,serif;font-weight:700;text-shadow:0 0 22px #ffc5e755}
+/* Stars — a medallion with a machined gold rim and a restrained traveling highlight. */
+.honor-gallery.estrellas .honor-object{width:90%;padding:5px;border:1px solid #e8c68a;background:linear-gradient(135deg,#fff0bc,#9b7137 28%,#e9c67d 53%,#654820 80%,#f3d8a0);box-sizing:border-box;box-shadow:0 0 0 3px #e0bb7325,0 12px 25px #0009,0 0 22px #e6bc7622}
+.honor-gallery.estrellas .honor-object:before{inset:2px;transform:none;border-radius:50%;border:1px solid #fff2bd8c;animation:none;pointer-events:none;z-index:1}
+.honor-gallery.estrellas .honor-art{border:1px solid #6e4d2d;border-radius:50%}
+.rv220-medallion-rim{position:absolute;inset:-2px;border-radius:50%;padding:2px;pointer-events:none;background:conic-gradient(from 0deg,transparent 0deg 240deg,#fff0c966 270deg,#fff2c9 285deg,transparent 305deg);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;opacity:.72;animation:rv220-medal-sweep 12s linear infinite}
+.honor-gallery.estrellas .honor-piece:nth-child(3n) .rv220-medallion-rim{animation-delay:-4s}.honor-gallery.estrellas .honor-piece:nth-child(3n+1) .rv220-medallion-rim{animation-delay:-8s}
+.honor-gallery.estrellas .honor-star{right:-4px;top:-5px;width:32px;height:32px;border:1px solid #f3d395;background:radial-gradient(circle at 40% 25%,#574222,#1f1817);box-shadow:0 2px 10px #000a,0 0 12px #e9bf6955;font-size:21px;animation:rv220-star-glint 6s ease-in-out infinite}
+@keyframes rv220-medal-sweep{to{transform:rotate(360deg)}}@keyframes rv220-star-glint{0%,75%,100%{text-shadow:0 0 4px #f0cb74}85%{text-shadow:0 0 12px #fff1b8}}
+/* Sublime — real gem glyphs, ornamental fragments gather into a seal with the true count. */
+.honor-gallery.sublime .honor-object{width:88%;margin-inline:auto;box-shadow:0 0 0 3px #e0ba7721,0 16px 30px #0009,0 0 28px #e4ba6826!important}
+.honor-gallery.sublime .honor-portrait .honor-object:before{animation:none;border-color:#e6c48945;inset:-4px}
+.rv220-sublime-aura{position:absolute;inset:0;pointer-events:none;z-index:3}
+.rv220-sublime-aura i{position:absolute;width:27px;height:27px;display:grid;place-items:center;filter:drop-shadow(0 0 6px #e7b96577);transition:transform .48s cubic-bezier(.2,.8,.2,1),opacity .35s;animation:rv220-gem-hover 4.8s ease-in-out infinite;animation-delay:calc(var(--gem) * -1.4s)}
+.rv220-sublime-aura i svg{width:100%;height:100%}.rv220-sublime-aura i:nth-child(1){top:7%;left:-13px;--gx:24px;--gy:15px}.rv220-sublime-aura i:nth-child(2){top:34%;right:-15px;--gx:-22px;--gy:-18px;width:20px;height:20px}.rv220-sublime-aura i:nth-child(3){bottom:10%;right:-9px;--gx:-23px;--gy:-20px;width:14px;height:14px}
+@keyframes rv220-gem-hover{0%,100%{translate:0 0}50%{translate:0 -5px}}
+.rv220-gem-seal{position:absolute;bottom:7px;left:50%;transform:translate(-50%,9px) scale(.9);display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;background:linear-gradient(135deg,#4c3925,#231b1b);border:1px solid #edca85;border-radius:9px;color:#ffe0a0;box-shadow:0 0 15px #e4b96d45,0 4px 9px #0008;opacity:0;transition:opacity .3s,transform .35s;z-index:5;font-size:19px;line-height:1;white-space:nowrap}.rv220-gem-seal>span{width:25px;height:25px;display:grid;place-items:center}.rv220-gem-seal svg{width:100%;height:100%}
+.honor-gallery.sublime .honor-piece:is(:hover,:focus-visible) .rv220-sublime-aura i{transform:translate(var(--gx),var(--gy)) scale(.3);opacity:0}.honor-gallery.sublime .honor-piece:is(:hover,:focus-visible) .rv220-gem-seal{opacity:1;transform:translate(-50%,0) scale(1)}
+/* Merits — independent engraved medallions using the actual saved symbol and color. */
+.honor-gallery.meritos .honor-merit-section .honor-grid{gap:28px 30px}
+.honor-gallery.meritos .honor-medal{width:clamp(112px,14%,175px);gap:10px}
+.honor-gallery.meritos .honor-medal .honor-object{width:78%;aspect-ratio:1;filter:drop-shadow(0 7px 10px #0008)}
+.honor-gallery.meritos .honor-medal-face{clip-path:none;border-radius:25%;width:100%;height:100%;border:1px solid color-mix(in srgb,var(--piece-color) 75%,#ded0e3);background:linear-gradient(135deg,color-mix(in srgb,var(--piece-color) 40%,#21192b),#1b1526 42%,color-mix(in srgb,var(--piece-color) 24%,#21192b));box-sizing:border-box;box-shadow:inset 0 0 0 3px #15101b!important;isolation:isolate}
+.honor-gallery.meritos .honor-medal-face:before{inset:8%;border-radius:20%;border:1px solid color-mix(in srgb,var(--piece-color) 50%,transparent);background:radial-gradient(ellipse at 35% 25%,color-mix(in srgb,var(--piece-color) 20%,#22182b),#1d1526 75%);clip-path:none}
+.honor-gallery.meritos .honor-medal-face:after{content:'';position:absolute;inset:5%;border-radius:22%;background:linear-gradient(125deg,transparent 20%,#fff1 34%,transparent 46%);transform:translateX(-5%);opacity:.45;pointer-events:none;z-index:-1;transition:opacity .35s,transform .35s}
+.honor-gallery.meritos .honor-medal-face>span{font-size:clamp(26px,3.2vw,44px);line-height:1}
+.honor-gallery.meritos .honor-medal:hover .honor-medal-face:after{opacity:1;transform:translateX(5%)}
+.honor-gallery.meritos .honor-group-heading .honor-medal-face{width:112px;height:112px;animation:none;filter:drop-shadow(0 8px 18px #0009)}
+.honor-gallery.meritos .honor-merit-section+.honor-merit-section{margin-top:15px;padding-top:24px}
+.honor-gallery.meritos .honor-portrait .honor-object{border-color:#b4a2ec8c}
+.honor-gallery.meritos .honor-assignment{box-shadow:0 3px 8px #0007}
+.honor-gallery .honor-satellite>span{border-width:2px}
+@media(max-width:650px){.honor-gallery .honor-grid{gap:22px 15px}.honor-gallery.excelencia .honor-piece{width:calc((100% - 30px)/3);min-width:80px}.honor-gallery.meritos .honor-medal{width:calc((100% - 30px)/3);min-width:75px}.honor-gallery.meritos .honor-merit-section .honor-grid{gap:20px 15px}.honor-gallery.meritos .honor-medal-face>span{font-size:26px}.honor-gallery.sublime .honor-portrait .honor-object{width:86%}.rv220-sublime-aura i{width:19px;height:19px}.rv220-sublime-aura i:nth-child(2){width:15px;height:15px}.rv220-gem-seal{font-size:14px;padding:3px 7px}.rv220-gem-seal>span{width:19px;height:19px}}
+@media(hover:none){.rv220-gem-seal{opacity:1;transform:translate(-50%,0) scale(1)}.rv220-sublime-aura{opacity:.55}}
+@media(prefers-reduced-motion:reduce){.rv220-medallion-rim,.honor-gallery.estrellas .honor-star,.rv220-sublime-aura i{animation:none!important}.honor-gallery .honor-object,.rv220-gem-seal,.rv220-sublime-aura i{transition:none!important}.rv220-gem-seal{opacity:1;transform:translate(-50%,0) scale(1)}}
+.rv220-merit-group .honor-grid>.honor-piece,.rv220-merit-group .honor-grid>.rv28-variant-piece{animation:rv220-expose .45s cubic-bezier(.2,.75,.25,1) both}
+.rv220-merit-group .honor-grid>:nth-child(2n){animation-delay:.055s}.rv220-merit-group .honor-grid>:nth-child(3n){animation-delay:.11s}.rv220-merit-group .honor-grid>:nth-child(4n){animation-delay:.16s}
+@keyframes rv220-expose{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.rv220-merit-group .honor-grid>*{animation:none!important}}
+.honor-group-heading[style*="--rv29-dark"] .honor-medal-face{color:#c9c0d4;border-color:#a09aaa}

@@ -1798,3 +1798,11 @@ body.discover-drawer-open{overflow:hidden}.discover-drawer{position:fixed;inset:
 .rv219-legacy{margin:16px 0 8px}.rv219-legacy h4{margin:0 0 5px;font-size:13px}.rv219-legacy .small-text{margin:0 0 9px}
 .rv218-actor-info h2 .character-name-star{display:inline-block;vertical-align:baseline;margin-left:7px;font-size:.69em;line-height:1;white-space:nowrap}
 .rv218-role{padding-bottom:17px}.rv218-role .rv218-role-star{right:-5px;top:-7px}
+
+/* 2.20 · The list alone scrolls; the heading and search stay in place. */
+.rv218-catalog-panel{display:flex;flex-direction:column;overflow:hidden;min-height:0;max-height:calc(100dvh - 145px);scrollbar-width:auto}
+.rv218-catalog-head,.rv218-catalog-search{flex:none;min-width:0}
+.rv218-catalog-list{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#695080 #21192d;padding:2px 10px 5px 2px;overscroll-behavior:contain}
+.rv218-catalog-list::-webkit-scrollbar{width:7px}.rv218-catalog-list::-webkit-scrollbar-thumb{background:#695080;border-radius:8px}.rv218-catalog-list::-webkit-scrollbar-track{background:#21192d}
+.rv218-catalog-choice .character-quality-badge{flex:1;min-width:0;width:auto;max-width:100%;box-sizing:border-box}
+@media(max-width:760px){.rv218-catalog-panel{max-height:80dvh}.rv218-catalog-list{padding-right:10px}}

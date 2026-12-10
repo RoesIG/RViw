@@ -78,7 +78,15 @@ const byId = id => store.entries.find(e=>e.id===id);
 const collectionById = id => store.collections.find(c=>c.id===id);
 const characterById = id => (store.characters||[]).find(c=>c.id===id);
 const avgEntries = entries => {const valid=entries.filter(hasScore);return valid.length?valid.reduce((s,e)=>s+Number(e.rating),0)/valid.length:null};
-const rv210IncludedWorks = col => {const ids=new Set();let included=true;for(const slot of col.slots||[]){if(slot.type==='separator'){included=slot.includeInAverage!==false;continue;}if(included&&slot.entryId)ids.add(slot.entryId);}return [...ids].map(byId).filter(Boolean);};
+// A collection includes its own eligible works and those of its descendants.
+// Exclusions are local to each section; repeated works count once per aggregate.
+const rv210IncludedWorks = col => {
+ const ids=new Set(),visited=new Set();
+ function walk(c){if(!c||visited.has(c.id))return;visited.add(c.id);let included=true;
+  for(const slot of c.slots||[]){if(slot.type==='separator'){included=slot.includeInAverage!==false;continue;}if(included&&slot.entryId)ids.add(slot.entryId);}
+  for(const child of store.collections)if(child.parentId===c.id)walk(child);
+ }walk(col);return [...ids].map(byId).filter(Boolean);
+};
 const averageCollection = col => avgEntries(rv210IncludedWorks(col));
 // Solo formato visual: conserva el promedio real para colores, orden y distinciones.
 const fmtAvg = avg => avg===null?'—':(avg<10&&avg>=9.95?9.9:avg).toLocaleString('es-ES',{minimumFractionDigits:0,maximumFractionDigits:1});
@@ -669,7 +677,7 @@ function renderCollectionDetail(){const c=collectionById(UI.collectionId);if(!c)
  const children=store.collections.filter(x=>x.parentId===c.id);const avg=averageCollection(c);const parent=c.parentId?collectionById(c.parentId):null;
  const badgePicker=Array.from({length:5},(_,i)=>`<button class="vis-button ${i<Number(c.badges||0)?'on':''}" data-action="collection-badge" data-n="${i+1}" data-id="${esc(c.id)}" aria-label="${i+1} Vis" title="${i+1} Vis">${visIcon}</button>`).join('');
  return `<div class="page-intro"><div class="actions"><button class="btn small outline" data-action="rv20-back">← Volver</button>${parent?`<button class="btn small ghost" data-action="open-collection" data-id="${esc(parent.id)}">${esc(parent.name)}</button>`:''}</div><div class="actions"><button class="btn outline" data-action="edit-collection" data-id="${esc(c.id)}">${svg('edit',16)} Editar</button>${validImg(c.cover)?`<button class="btn outline" data-action="edit-collection-cover" data-id="${esc(c.id)}">${svg('edit',16)} Ajustar portada</button>`:''}<button class="btn primary" data-action="add-slot" data-id="${esc(c.id)}">${svg('plus',16)} Añadir obra</button></div></div>
-  <div class="panel collection-detail-panel collection-backdrop"${collectionBackdropStyle(c)}><div class="collection-detail-content"><div class="collection-detail-head"><div class="art">${collectionCoverMarkup(c)}</div><div class="collection-detail-title"><div class="eyebrow">${esc(collectionTypeName(c.kind))} · ${esc(collectionMediaName(c))}</div><h2>${esc(c.name)}</h2><div class="small-text">${esc(c.description||'')}</div><div class="collection-count">${(new Set((c.slots||[]).filter(s=>s.entryId&&hasScore(byId(s.entryId))).map(s=>s.entryId))).size} ${((new Set((c.slots||[]).filter(s=>s.entryId&&hasScore(byId(s.entryId))).map(s=>s.entryId))).size===1)?'obra puntuada':'obras puntuadas'}</div></div>${collectionScoreBlock(avg,c.badges)}</div>
+  <div class="panel collection-detail-panel collection-backdrop"${collectionBackdropStyle(c)}><div class="collection-detail-content"><div class="collection-detail-head"><div class="art">${collectionCoverMarkup(c)}</div><div class="collection-detail-title"><div class="eyebrow">${esc(collectionTypeName(c.kind))} · ${esc(collectionMediaName(c))}</div><h2>${esc(c.name)}</h2><div class="small-text">${esc(c.description||'')}</div><div class="collection-count">${rv210IncludedWorks(c).filter(hasScore).length} ${(rv210IncludedWorks(c).filter(hasScore).length===1)?'obra puntuada':'obras puntuadas'}</div></div>${collectionScoreBlock(avg,c.badges)}</div>
   <div class="divider"></div><div class="two-fields" style="align-items:center"><div><div class="form-label">Vis de esta colección</div><div class="badges-picker">${badgePicker}</div></div><div class="small-text">La media usa las notas individuales, sin Vis ni redondeo previo. Las obras sin puntuar y las secciones excluidas del promedio no cuentan.</div></div></div></div>
   ${children.length?`<section class="section">${sectionHead('Dentro de esta colección')}<div class="collections-grid">${children.map(collectionTile).join('')}</div></section>`:''}
   <section class="section"><div class="section-head"><h2>${c.kind==='universe'&&children.length?'Cronología propia / Obras directas':collectionMediaType(c)==='tv'?'Series de esta colección':'Obras y orden cronológico'}</h2><button class="btn small outline" data-rv29-add>+ Separador</button></div>

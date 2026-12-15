@@ -318,3 +318,12 @@ body:has(#modal-layer:not([hidden])) .rv20-scope .rv21-ambient i,body:has(#modal
 /* 2.17: compact album season rows, separate from personal detail graphs. */
 .rv20-scope .rv27-series-page .rv27-season-item>span:first-child{white-space:nowrap}
 .rv20-scope .rv27-series-page .rv27-season-item strong{flex:none}
+
+/* 2.26 — El reparto ampliado se coloca bajo el álbum cuando las columnas ya no bastan. */
+.rv20-scope .scene:has(.bubbles .bubble:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px}
+.rv20-scope .scene:has(.bubbles .bubble:nth-child(4)) .book-wrap{grid-column:1/-1;grid-row:1;width:min(100%,920px);justify-self:center}
+.rv20-scope .scene:has(.bubbles .bubble:nth-child(4)) .bubbles{grid-row:2;flex-direction:row;flex-wrap:wrap;align-items:start;justify-content:center;transform:none;gap:14px 8px}
+.rv20-scope .scene:has(.bubbles .bubble:nth-child(4)) .bubble{flex:0 0 83px;width:83px;margin:0;max-width:100%}
+.rv20-scope .scene:has(.bubbles .bubble:nth-child(4)) .bubble-orb{width:67px;max-width:100%}
+.rv20-scope .bubble{animation-delay:calc(min(var(--i),8)*55ms)}
+@media(max-width:720px){.rv20-scope .scene .bubbles{flex-wrap:wrap;justify-content:center}.rv20-scope .scene .bubble,.rv20-scope .scene:has(.bubbles .bubble:nth-child(4)) .bubble{flex:0 0 45px;width:45px;max-width:100%;margin:0}.rv20-scope .scene:has(.bubbles .bubble:nth-child(4)) .bubble-orb{width:42px}.rv20-scope .scene:has(.bubbles .bubble:nth-child(4)) .bubbles{gap:10px 6px}}

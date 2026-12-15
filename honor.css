@@ -166,3 +166,9 @@
 .honor-gallery.estrellas .rv220-medallion-rim{background:none;mask:none;border:1px solid #f5d99a65;padding:0;animation:none;opacity:.6}
 @keyframes rv222-honor-float{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-13px,0)}}
 @media(prefers-reduced-motion:reduce){.rv222-flat-portrait,.honor-mark:nth-child(n)>.rv221-mark-icon,.honor-satellite>.rv221-satellite-float,.honor-vis-cloud .vis-list{animation:none!important;will-change:auto}}
+
+/* 2.26 — flotación continua en capas 2D, sin animar sombras ni máscaras. */
+.rv222-flat-portrait,.honor-mark:nth-child(n)>.rv221-mark-icon,.honor-satellite>.rv221-satellite-float,.honor-vis-cloud .vis-list{animation-name:rv226-honor-float;animation-duration:5.2s;animation-timing-function:ease-in-out;will-change:auto}
+@keyframes rv226-honor-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.honor-gallery.estrellas .honor-star{animation:none}.rv220-sublime-aura i{animation-duration:5.8s}
+@media(prefers-reduced-motion:reduce){.rv222-flat-portrait,.honor-mark:nth-child(n)>.rv221-mark-icon,.honor-satellite>.rv221-satellite-float,.honor-vis-cloud .vis-list{animation:none!important}}

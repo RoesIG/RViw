@@ -41,3 +41,6 @@
  67%{border-color:#ffd7eecf}
 }
 @media(prefers-reduced-motion:reduce){.top-rank.rv22-perfect-rank.score-tone-pink{animation:none!important;border-color:#ffd0ecd1}}
+
+/* 2.26 — una sola entrada por panel, sin escalado superpuesto. */
+.modal.modal-opening{animation:none!important}

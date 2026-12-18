@@ -13,8 +13,6 @@
  .collection-spot:hover{transform:translateY(-3px);}
  .rv-variant:hover{transform:translateY(-3px) scale(1.035)}
  .media-card .media-art,.collection-spot .collection-image,.pending-card .pending-art,.character-tile .character-photo{position:relative;isolation:isolate;}
- .media-card .media-art::after,.collection-spot .collection-image::after,.pending-card .pending-art::after,.character-tile .character-photo::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(110deg,transparent 25%,#ffffff17 45%,#ffffff07 53%,transparent 72%);transform:translateX(-35%);transition:opacity .28s,transform .72s var(--motion-ease);z-index:1;}
- .media-card:hover .media-art::after,.collection-spot:hover .collection-image::after,.pending-card:hover .pending-art::after,.character-tile:hover .character-photo::after{opacity:1;transform:translateX(15%);}
  .media-card .media-art img,.collection-spot .collection-image img,.character-photo img,.rv-variant img{transition:transform .5s var(--motion-ease),filter .3s;}
 }
 .motion-tooltip{position:fixed;z-index:100000;max-width:min(340px,calc(100vw - 16px));padding:10px 13px;color:#f1e8fb;background:#21192e;border:1px solid #71558d;border-radius:9px;box-shadow:0 8px 25px #0009;font:13px/1.45 Inter,"Segoe UI",sans-serif;white-space:normal;overflow-wrap:anywhere;pointer-events:none;}
@@ -32,14 +30,10 @@
 /* 2.3: exact 10 uses a luminous version of the original RViw pink. */
 .top-rank.rv22-perfect-rank.score-tone-pink{
  border-color:#ffd0ecd1;
- animation:rv23-perfect-edge 6.4s ease-in-out infinite;
+ animation:none;
 }
 .top-rank.rv22-perfect-rank.score-tone-pink:hover{border-color:#ffe1f3;}
-@keyframes rv23-perfect-edge{
- 0%,100%{border-color:#ffd0ecb8}
- 48%{border-color:#ffe0f3f5}
- 67%{border-color:#ffd7eecf}
-}
+
 @media(prefers-reduced-motion:reduce){.top-rank.rv22-perfect-rank.score-tone-pink{animation:none!important;border-color:#ffd0ecd1}}
 
 /* 2.26 — una sola entrada por panel, sin escalado superpuesto. */

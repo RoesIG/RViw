@@ -13,16 +13,202 @@ function rv29PreferenceRows(rows,kind){const map=new Map();for(const e of rows){
 function rv29Preferences(watched,kind){const groups=rv29PreferenceRows(watched,kind);if(!groups.length)return rv29Empty(kind==='genre'?'No hay géneros registrados.':'No hay años registrados.');const sorted=groups.sort((a,b)=>rv29Stats.sort==='count'?b.items.length-a.items.length:(b.avg??-1)-(a.avg??-1)||b.rated.length-a.rated.length);return `<div class="rv29-pref-list">${sorted.map(g=>`<button class="rv29-pref" data-rv29-stat="${rv29Register(g.name,g.items)}"><div><strong>${esc(g.name)}</strong><small>${g.items.length} vistas · ${g.rated.length} valoradas</small></div><span class="rv29-pref-track"><i class="score-tone-${scoreTone(g.avg)}" style="--w:${(g.avg??0)*10}%"></i></span><b class="score-tone-${scoreTone(g.avg)}">${fmtAvg(g.avg)}</b></button>`).join('')}</div>`;}
 function rv29Histogram(scores){if(!scores.length)return rv29Empty('Puntúa obras para descubrir tu distribución.');const bins=Array.from({length:21},(_,i)=>({v:i/2,rows:[]}));for(const e of scores){bins[Math.max(0,Math.min(20,Math.round(Number(e.rating)*2)))].rows.push(e);}const max=Math.max(...bins.map(b=>b.rows.length),1);return `<div class="rv29-histogram">${bins.map(b=>`<button class="rv29-hist-bin score-tone-${scoreTone(b.v)}" ${b.rows.length?`data-rv29-stat="${rv29Register('Nota '+decimal(b.v),b.rows)}"`:'disabled'} aria-label="Nota ${decimal(b.v)}: ${b.rows.length} obras"><span class="rv29-hist-count">${b.rows.length||''}</span><span class="rv29-hist-track"><i style="--h:${b.rows.length/max*100}%"></i></span><span class="rv29-hist-label">${b.v.toLocaleString('es-ES')}</span></button>`).join('')}</div><div class="rv29-hist-legend">${[['red','0–3,5'],['orange','4–6'],['yellow','6,5–7'],['green','7,5–8,5'],['lavender','9'],['pink','9,5–10']].map(([c,l])=>`<span class="score-tone-${c}"><i></i>${l}</span>`).join('')}</div>`;}
 function rv29ScoreSummary(scores){if(!scores.length)return rv29Empty();const ns=scores.map(e=>+e.rating).sort((a,b)=>a-b),mean=avgEntries(scores),med=(ns[Math.floor((ns.length-1)/2)]+ns[Math.ceil((ns.length-1)/2)])/2;const groups=[['Excelencia',scores.filter(e=>+e.rating===10),'#f2b5dc'],['9–9,5',scores.filter(e=>e.rating>=9&&e.rating<10),'#c5a8f0'],['7,5–8,5',scores.filter(e=>e.rating>=7.5&&e.rating<9),'#9bcea0'],['6,5–7',scores.filter(e=>e.rating>=6.5&&e.rating<7.5),'#dfc083'],['4–6',scores.filter(e=>e.rating>=4&&e.rating<6.5),'#e79b83'],['Menos de 4',scores.filter(e=>e.rating<4),'#e88592']];return `<div class="rv29-score-kpis"><div><span>Media</span><strong class="score-tone-${scoreTone(mean)}">${fmtAvg(mean)}</strong></div><div><span>Mediana</span><strong class="score-tone-${scoreTone(med)}">${fmtAvg(med)}</strong></div><div><span>Nota más baja</span><strong class="score-tone-${scoreTone(ns[0])}">${fmtAvg(ns[0])}</strong></div></div><div class="rv29-stack">${groups.filter(g=>g[1].length).map(([n,r,c])=>`<button style="--share:${r.length};--bar:${c}" data-rv29-stat="${rv29Register(n,r)}" title="${esc(n)}: ${r.length}"></button>`).join('')}</div><div class="rv29-score-groups">${groups.map(([n,r,c])=>`<button data-rv29-stat="${rv29Register(n,r)}"><i style="background:${c}"></i><span>${n}</span><b>${r.length}</b><small>${rv29Pct(r.length,scores.length)}%</small></button>`).join('')}</div>`;}
-function rv29Recognition(watched){const works=watched.filter(e=>Number(e.badges)>0),merits=new Map();for(const e of watched){for(const m of orderedMerits(e)){const key=m.distinctionId||m.key;if(!merits.has(key))merits.set(key,{name:m.name,color:m.color,rows:[]});const group=merits.get(key);if(!group.rows.some(x=>x.id===e.id))group.rows.push(e);}}const sorted=[...merits.values()].sort((a,b)=>b.rows.length-a.rows.length||a.name.localeCompare(b.name,'es'));return `<div class="rv29-mini-metrics">${rv29Metric('Vis de obras',rv29Num(works.reduce((s,e)=>s+Number(e.badges),0)),'vis',works)}${rv29Metric('Obras con méritos',rv29Num(watched.filter(e=>orderedMerits(e).length).length),'star',watched.filter(e=>orderedMerits(e).length))}</div>${sorted.length?`<div class="rv29-pref-list">${sorted.map(g=>rv29Bar(g.name,g.rows,g.rows.length,sorted[0].rows.length,g.color||'#c5a8f0','obras')).join('')}</div>`:rv29Empty('Todavía no hay méritos en estas obras.')}`;}
-function rv29People(){const ids=rvHonorIdentities(),chars=ids.charPieces,actors=ids.actorPieces;let classic=0,sublime=0;for(const p of chars){for(const v of p.effective||[]){const c=rvCounts(v);classic+=c.classic;sublime+=c.sublime;}}const stars=[...chars,...actors].filter(p=>p.star);const sub=chars.filter(p=>(p.effective||[]).some(v=>rvCounts(v).sublime>0));return `<div class="rv29-mini-metrics rv29-people-metrics">${rv29Metric('Personajes',rv29Num(chars.length),'drama',chars,'','person')}${rv29Metric('Intérpretes',rv29Num(actors.length),'drama',actors,'','person')}${rv29Metric('Vis clásicos',rv29Num(classic),'vis',chars.filter(p=>(p.effective||[]).some(v=>rvCounts(v).classic>0)),'','person')}${rv29Metric('Vis sublimes',rv29Num(sublime),'vis',sub,'','person')}${rv29Metric('Identidades con estrella',rv29Num(stars.length),'star',stars,'','person')}${rv29Metric('Distinciones personalizadas',rv29Num(rvDistCatalog().length),'award',null)}</div><p class="rv29-stat-note">Totales efectivos de personajes; no se suman de nuevo en intérpretes ni Tops personalizados.</p>`;}
+// RViw 2.29 · Consultas de solo lectura sobre la vista en curso.
+function rv229Analysis(watched,scores){
+  // Cada ficha aparece una vez en rv29Data, aunque esté en varias colecciones.
+  const active=[],finals=[],recorded=[],without=[],compared=[],featured=[],merits=[],both=[];
+  let vis=0;
+  const characters=new Set((store.characters||[]).map(c=>c.id));
+  for(const e of scores){
+    const prior=rv225StoredRating(e.firstImpressionRating);
+    const provisional=e.firstImpression===true&&prior===null;
+    (provisional?active:finals).push(e);
+    (provisional||prior!==null?recorded:without).push(e);
+    if(prior!==null)compared.push(e);
+    const hasCast=(e.featuredCharacters||[]).some(id=>characters.has(id));
+    const hasMerits=orderedMerits(e).length>0;
+    if(hasCast)featured.push(e);
+    if(hasMerits)merits.push(e);
+    if(hasCast&&hasMerits)both.push(e);
+    vis+=Number(e.badges)||0;
+  }
+  compared.sort((a,b)=>Math.abs(rv229Delta(b))-Math.abs(rv229Delta(a))||a.title.localeCompare(b.title,'es'));
+  const up=[],same=[],down=[];
+  for(const e of compared){
+    const delta=rv229Delta(e);
+    (delta>0?up:delta<0?down:same).push(e);
+  }
+  const revisited=watched.filter(e=>rv210ViewingCount(e)>1)
+    .sort((a,b)=>rv210ViewingCount(b)-rv210ViewingCount(a)||a.title.localeCompare(b.title,'es'));
+  const logged=watched.filter(e=>rv210ViewingCount(e)>0);
+  return {active,finals,recorded,without,compared,up,down,scores,featured,merits,both,revisited,logged,
+    visMean:scores.length?vis/scores.length:null,
+    changed:compared.filter(e=>rv229Delta(e)!==0),same};
+}
+function rv229Delta(e){
+  const initial=rv225StoredRating(e.firstImpressionRating);
+  return initial===null||!hasScore(e)?null:Math.round((Number(e.rating)-initial)*1e6)/1e6;
+}
+function rv229Signed(n){
+  return (n>0?'+':n<0?'−':'')+Math.abs(n).toLocaleString('es-ES',{maximumFractionDigits:2});
+}
+function rv229Split(rows){
+  const movies=rows.filter(e=>e.type==='movie').length,series=rows.length-movies;
+  return `${rv29Num(movies)} ${movies===1?'película':'películas'} · ${rv29Num(series)} ${series===1?'serie':'series'}`;
+}
+function rv229CountLink(label,rows,extra='',kind='entry'){
+  return `<button type="button" class="rv229-line" ${rows.length?`data-rv29-stat="${rv29Register(label,rows,kind)}"`:'disabled'}><span>${esc(label)}</span><b>${rv29Num(rows.length)}</b>${extra?`<small>${esc(extra)}</small>`:''}</button>`;
+}
+function rv229StatusCard(label,rows,total,mark,cls){
+  const pct=total?rv29Pct(rows.length,total)+'%':'—';
+  return `<button type="button" class="rv229-status ${cls}" ${rows.length?`data-rv29-stat="${rv29Register(label,rows,'status')}"`:'disabled'}>
+    <span class="rv229-status-label">${mark}${esc(label)}</span>
+    <span class="rv229-figure"><strong>${rv29Num(rows.length)}</strong><small>${pct}</small></span>
+    ${rv29Stats.type==='all'?`<small>${rv229Split(rows)}</small>`:''}
+  </button>`;
+}
+function rv229Status(a){
+  const n=a.scores.length;
+  const caption=rows=>n?`${rv29Pct(rows.length,n)}%`:'—';
+  return `<div class="rv229-status-grid">
+    ${rv229StatusCard('Primeras impresiones activas',a.active,n,rv225ImpressionGlyph(),'rv229-provisional')}
+    ${rv229StatusCard('Notas definitivas',a.finals,n,svg('check',18),'rv229-final')}
+  </div>
+  <div class="rv229-lines">
+    ${rv229CountLink('Con primera impresión registrada',a.recorded,caption(a.recorded),'status')}
+    ${rv229CountLink('Sin primera impresión registrada',a.without,caption(a.without),'status')}
+  </div>
+  <p class="rv29-stat-note">${n?'El registro incluye las primeras impresiones activas y las que ya consolidaste.':'Las notas aparecerán aquí cuando valores una obra.'}</p>`;
+}
+function rv229ScoreShift(e){
+  const n=rv229Delta(e);
+  if(n===null)return '';
+  const old=rv225StoredRating(e.firstImpressionRating);
+  return `<span class="rv229-shift" aria-label="Primera impresión ${decimal(old)}, nota actual ${fmtScore(e)}, diferencia ${rv229Signed(n)}">
+    <span class="score-tone-${scoreTone(old)}">${decimal(old)}</span><span aria-hidden="true">→</span><b class="score-tone-${scoreTone(e.rating)}">${fmtScore(e)}</b>
+    <em class="${n>0?'rv229-up':n<0?'rv229-down':'rv229-even'}">${rv229Signed(n)}</em></span>`;
+}
+function rv229Changes(a){
+  const n=a.compared.length;
+  if(!n)return `<div class="rv229-empty">${rv225ImpressionGlyph()}<p>Al consolidar tu primera impresión podrás comparar la nota inicial con la actual.</p></div>`;
+  const segments=[['Subieron',a.up,'rv229-up','↗'],['Se mantuvieron',a.same,'rv229-even','＝'],['Bajaron',a.down,'rv229-down','↘']];
+  const button=(title,items,cls,icon)=>`<button type="button" class="${cls}" ${items.length?`data-rv29-stat="${rv29Register(title,items,'compare')}"`:'disabled'}>
+    <span><i aria-hidden="true">${icon}</i>${rv29Num(items.length)}</span><small>${title}</small></button>`;
+  const first=a.changed[0];
+  return `<div class="rv229-changes">
+    <div class="rv229-outcomes">${segments.map(s=>button(...s)).join('')}</div>
+    ${first?`<div class="rv229-biggest">
+      <span>Mayor cambio</span>
+      <button type="button" data-action="open-entry" data-id="${esc(first.id)}">
+        <span class="rv29-result-art">${poster(first)}</span><strong>${esc(first.title)}</strong>${rv229ScoreShift(first)}
+      </button></div>`:'<p class="rv29-stat-note">Todas las notas comparadas coinciden con su primera impresión.</p>'}
+    <button type="button" class="rv229-all" data-rv29-stat="${rv29Register('Primera impresión y nota actual',a.compared,'compare')}">Ver ${n===1?'la comparación':`las ${rv29Num(n)} comparaciones`}${svg('arrow',15)}</button>
+  </div>`;
+}
+function rv229Coverage(a){
+  const n=a.scores.length;
+  const rows=[['Con personajes destacados',a.featured],['Con méritos',a.merits],['Con ambos',a.both]];
+  const caption=n===1?'1 obra valorada':`${rv29Num(n)} obras valoradas`;
+  return `<div class="rv229-coverage"><h3>Reconocimientos en ${caption}</h3>
+    <div class="rv229-lines">${rows.map(([label,items])=>rv229CountLink(label,items,n?`${rv29Pct(items.length,n)}%`:'—')).join('')}</div></div>`;
+}
+function rv229People(chars){
+  const withVis=chars.filter(p=>p.vis>0),sublime=chars.filter(p=>p.sublime>0),stars=chars.filter(p=>p.star);
+  return `<div class="rv229-people"><h3>Top de personajes</h3><div class="rv229-lines">
+    ${rv229CountLink('Con Vis',withVis,'','character')}
+    ${rv229CountLink('Con Vis sublimes',sublime,'','character')}
+    ${rv229CountLink('Con estrella',stars,'','character')}
+  </div></div>`;
+}
+function rv29Recognition(watched,a){
+  const works=watched.filter(e=>Number(e.badges)>0),merits=new Map(),awarded=[];
+  for(const e of watched){
+    const list=orderedMerits(e);
+    if(list.length)awarded.push(e);
+    const seen=new Set();
+    for(const m of list){
+      const key=m.distinctionId||m.key;
+      if(seen.has(key))continue;
+      seen.add(key);
+      if(!merits.has(key))merits.set(key,{name:m.name,color:m.color,rows:[]});
+      merits.get(key).rows.push(e);
+    }
+  }
+  const sorted=[...merits.values()].sort((a,b)=>b.rows.length-a.rows.length||a.name.localeCompare(b.name,'es'));
+  const unit=rv29Stats.type==='movie'?'película':rv29Stats.type==='tv'?'serie':'obra';
+  const mean=a.visMean===null?'—':a.visMean.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:2});
+  return `<div class="rv29-mini-metrics rv229-vis-summary">
+    ${rv29Metric('Vis de obras',rv29Num(works.reduce((s,e)=>s+Number(e.badges),0)),'vis',works,'','vis')}
+    ${rv29Metric('Obras con méritos',rv29Num(awarded.length),'star',awarded)}
+    ${rv29Metric('Promedio de Vis',mean,'chart',a.scores.length?a.scores:null,`Por ${unit} valorada`,'vis')}
+  </div>
+  ${rv229Coverage(a)}
+  ${sorted.length?`<div class="rv29-pref-list">${sorted.map(g=>rv29Bar(g.name,g.rows,g.rows.length,sorted[0].rows.length,g.color||'#c5a8f0','obras')).join('')}</div>`:rv29Empty('Todavía no hay méritos en estas obras.')}`;
+}
+
+function rv29People(){const ids=rvHonorIdentities(),chars=ids.charPieces,actors=ids.actorPieces;let classic=0,sublime=0;for(const p of chars){for(const v of p.effective||[]){const c=rvCounts(v);classic+=c.classic;sublime+=c.sublime;}}const stars=[...chars,...actors].filter(p=>p.star);const sub=chars.filter(p=>(p.effective||[]).some(v=>rvCounts(v).sublime>0));return `<div class="rv29-mini-metrics rv29-people-metrics">${rv29Metric('Personajes',rv29Num(chars.length),'drama',chars,'','person')}${rv29Metric('Intérpretes',rv29Num(actors.length),'drama',actors,'','person')}${rv29Metric('Vis clásicos',rv29Num(classic),'vis',chars.filter(p=>(p.effective||[]).some(v=>rvCounts(v).classic>0)),'','person')}${rv29Metric('Vis sublimes',rv29Num(sublime),'vis',sub,'','person')}${rv29Metric('Identidades con estrella',rv29Num(stars.length),'star',stars,'','person')}${rv29Metric('Distinciones personalizadas',rv29Num(rvDistCatalog().length),'award',null)}</div><p class="rv29-stat-note">Los totales de Vis corresponden a las interpretaciones. Cada personaje cuenta una vez por categoría en el Top.</p>${rv229People(chars)}`;}
 function rv29Activity(watched){const map=new Map();for(const e of watched){const dates=rv210ViewingDates(e);for(const date of dates){if(!/^\d{4}-\d{2}/.test(date))continue;const m=date.slice(0,7);if(!map.has(m))map.set(m,{count:0,rows:[]});const a=map.get(m);a.count++;if(!a.rows.some(x=>x.id===e.id))a.rows.push(e);}}const months=[...map].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,12).reverse();const max=Math.max(1,...months.map(x=>x[1].count));return months.length?`<div class="rv29-activity">${months.map(([m,a])=>rv29Bar(new Date(m+'-15T12:00:00').toLocaleDateString('es-ES',{month:'short',year:'numeric'}),a.rows,a.count,max,'#bca0ed','reproducciones registradas')).join('')}</div><p class="rv29-stat-note">Fechas registradas en RViw, no fechas históricas inferidas.</p>`:rv29Empty('No hay fechas de reproducción registradas.');}
 function rv29SeasonStats(tv){const rows=tv.map(e=>({e,seasons:rv27SeasonRows(e),avg:rv27SeasonAverage(e)})).filter(x=>x.avg!==null);if(!rows.length)return rv29Empty('No hay temporadas puntuadas en esta vista.');const seasonScores=rows.flatMap(x=>x.seasons.filter(s=>s.rating!==null).map(s=>s.rating));const compared=rows.filter(x=>hasScore(x.e)).sort((a,b)=>Math.abs(b.e.rating-b.avg)-Math.abs(a.e.rating-a.avg));return `<div class="rv29-score-kpis"><div><span>Media de temporadas</span><strong class="score-tone-${scoreTone(seasonScores.reduce((a,b)=>a+b,0)/seasonScores.length)}">${fmtAvg(seasonScores.reduce((a,b)=>a+b,0)/seasonScores.length)}</strong></div><div><span>Series con temporadas puntuadas</span><strong>${rows.length}</strong></div><div><span>Temporadas puntuadas</span><strong>${seasonScores.length}</strong></div></div>${compared.length?`<div class="rv29-season-table"><div><span>Serie</span><span>General</span><span>Temporadas</span></div>${compared.map(x=>`<button data-rv29-stat="${rv29Register(x.e.title,[x.e])}"><strong>${esc(x.e.title)}</strong><b class="score-tone-${scoreTone(x.e.rating)}">${fmtScore(x.e)}</b><b class="score-tone-${scoreTone(x.avg)}">${fmtAvg(x.avg)}</b></button>`).join('')}</div>`:rv29Empty('Aún no hay series con ambas valoraciones.')}<p class="rv29-stat-note">Cada temporada puntuada cuenta una vez; la nota general permanece independiente.</p>`;}
 function rv29TypeComparison(watched){const rows=[['Películas','movie'],['Series','tv']].map(([n,t])=>{const items=watched.filter(e=>e.type===t),rated=items.filter(hasScore);return {n,items,rated,avg:avgEntries(rated),vis:items.reduce((a,e)=>a+(Number(e.badges)||0),0)};});return `<div class="rv29-comparison">${rows.map(x=>`<button data-rv29-stat="${rv29Register(x.n,x.items)}"><strong>${x.n}</strong><span class="score-tone-${scoreTone(x.avg)}">${fmtAvg(x.avg)}</span><span class="rv29-pref-track"><i class="score-tone-${scoreTone(x.avg)}" style="--w:${(x.avg??0)*10}%"></i></span><small>${x.rated.length} valoradas · ${x.vis} Vis</small></button>`).join('')}</div>`;}
-function rv29Statistics(){rv29Stats.groups.clear();rv29Stats.serial=0;const {entries,watched,scores,waiting}=rv29Data(),movies=watched.filter(e=>e.type==='movie'),tv=watched.filter(e=>e.type==='tv'),perfect=scores.filter(e=>Number(e.rating)===10),seasonRows=tv.flatMap(e=>rv27SeasonRows(e)),ratedSeasons=seasonRows.filter(s=>s.rating!==null),seasonSeries=tv.filter(e=>rv27SeasonRows(e).some(s=>s.rating!==null)),known=movies.filter(e=>Number(e.runtime)>0),minutes=known.reduce((a,e)=>a+Number(e.runtime),0);const avg=avgEntries(scores),count=entries.length,membership=new Map();for(const c of store.collections)for(const id of new Set(c.slots.map(s=>s.entryId).filter(Boolean)))membership.set(id,(membership.get(id)||0)+1);return `<div class="rv29-stats"><header class="rv29-stat-hero"><div><span class="eyebrow">RViw · Biblioteca personal</span><h2>Tu mirada al cine y las series</h2><div class="rv29-hero-count"><strong>${rv29Num(watched.length)}</strong><span>obras vistas</span></div><div class="rv29-hero-track"><i style="--w:${rv29Pct(scores.length,watched.length)}%"></i></div><small>${scores.length} valoradas de ${watched.length} vistas</small></div><div class="rv29-hero-orbit score-tone-${scoreTone(avg)}"><svg viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="76" stroke="#ffffff12" fill="none" stroke-width="5"/><circle class="rv29-hero-ring" cx="90" cy="90" r="76" stroke="currentColor" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="${(avg??0)*10} 100" transform="rotate(-90 90 90)"/></svg><div><span>Nota media</span><strong>${fmtAvg(avg)}</strong><small>${scores.length} valoraciones</small></div></div></header><div class="rv29-stat-toolbar"><div class="rv29-stat-tabs" role="group" aria-label="Tipo de obra">${[['all','Todo'],['movie','Películas'],['tv','Series']].map(([id,n])=>`<button data-rv29-type="${id}" aria-pressed="${rv29Stats.type===id}">${n}</button>`).join('')}</div><span>${rv29Num(count)} fichas en esta vista</span></div><div class="rv29-metrics">${rv29Metric('Películas vistas',rv29Num(movies.length),'film',movies)}${rv29Metric('Series vistas',rv29Num(tv.length),'tv',tv)}${rv29Metric('Pendientes',rv29Num(waiting.length),'clock',waiting)}${rv29Metric('Notas perfectas',rv29Num(perfect.length),'star',perfect,`${rv29Pct(perfect.length,scores.length)}% de valoradas`)}${rv29Metric('Temporadas puntuadas',rv29Num(ratedSeasons.length),'layers',seasonSeries,`${seasonRows.length} temporadas registradas`)}${rv29Metric('Duración de películas',minutes?`${rv29Num(Math.round(minutes/60))} h`:'—','clock',known,`${known.length} con duración · una vez cada una`)}</div><div class="rv29-stat-grid">${rv29Section('Distribución de valoraciones',rv29Histogram(scores),'rv29-stat-wide')}${rv29Section('Tus valoraciones',rv29ScoreSummary(scores))}${rv29Section('Biblioteca y colecciones',`<div class="rv29-summary-lines">${[['Fichas guardadas',entries],['Vistas sin nota',watched.filter(e=>!hasScore(e))],['Obras fuera de colecciones',entries.filter(e=>!membership.has(e.id))],['Obras en varias colecciones',entries.filter(e=>(membership.get(e.id)||0)>1)]].map(([n,r])=>`<button data-rv29-stat="${rv29Register(n,r)}"><span>${n}</span><b>${r.length}</b></button>`).join('')}<div><span>Colecciones en la biblioteca</span><b>${store.collections.length}</b></div><button data-rv210-viewings><span>Reproducciones registradas</span><b>${rv29Num(entries.reduce((s,e)=>s+rv210ViewingCount(e),0))}</b></button></div>`)}<div class="rv29-stat-pref-head"><h2>Tus preferencias</h2><label>Ordenar por <select data-rv29-stat-sort><option value="rating" ${rv29Stats.sort==='rating'?'selected':''}>Nota media</option><option value="count" ${rv29Stats.sort==='count'?'selected':''}>Cantidad vista</option></select></label></div>${rv29Section('Géneros',rv29Preferences(watched,'genre'))}${rv29Section('Décadas de estreno',rv29Preferences(watched,'decade'))}${rv29Stats.type==='all'?rv29Section('Películas y series',rv29TypeComparison(watched)):''}${rv29Stats.type!=='movie'?rv29Section('Valoraciones por temporada',rv29SeasonStats(tv)):''}${rv29Section('Reconocimientos de obras',rv29Recognition(watched))}${rv29Section('Actividad registrada',rv29Activity(watched))}${rv29Section('Personajes e intérpretes · biblioteca completa',rv29People(),'rv29-stat-wide')}</div></div>`;}
-function rv29StatsOpen(key){const group=rv29Stats.groups.get(key);if(!group)return;const {label,rows,kind}=group;const list=kind==='person'?rows.map(p=>({id:p.id,name:p.name,photo:p.photo,action:p.kind==='actor'?'rv-actor-open':'open-character',detail:`${p.effective?p.effective.reduce((n,v)=>n+rvCounts(v).classic,0):p.classic||0} clásicos · ${p.effective?p.effective.reduce((n,v)=>n+rvCounts(v).sublime,0):p.sublime||0} sublimes`})):entrySort(rows,'rated').map(e=>({id:e.id,name:e.title,photo:e,action:'open-entry',detail:hasScore(e)?fmtScore(e):'Sin nota',tone:scoreTone(e.rating)}));renderModal(label,`<div class="rv29-stat-results"><input type="search" class="rv29-result-search" data-rv29-result-search placeholder="Buscar en ${list.length} resultados" aria-label="Filtrar resultados"><div class="rv29-result-list">${list.map(x=>`<button class="rv29-result" data-rv29-result="${esc(x.name.toLocaleLowerCase('es'))}" data-action="${x.action}" data-id="${esc(x.id)}"><span class="rv29-result-art">${poster(x.photo)}</span><strong>${esc(x.name)}</strong><span class="score-tone-${x.tone||'none'}">${esc(x.detail)}</span></button>`).join('')||rv29Empty('No hay obras o personas en este grupo.')}</div></div>`,{size:'wide'});}
+function rv29Statistics(){rv29Stats.groups.clear();rv29Stats.serial=0;const {entries,watched,scores,waiting}=rv29Data(),a=rv229Analysis(watched,scores),movies=watched.filter(e=>e.type==='movie'),tv=watched.filter(e=>e.type==='tv'),perfect=scores.filter(e=>Number(e.rating)===10),seasonRows=tv.flatMap(e=>rv27SeasonRows(e)),ratedSeasons=seasonRows.filter(s=>s.rating!==null),seasonSeries=tv.filter(e=>rv27SeasonRows(e).some(s=>s.rating!==null)),known=movies.filter(e=>Number(e.runtime)>0),minutes=known.reduce((a,e)=>a+Number(e.runtime),0);const avg=avgEntries(scores),count=entries.length,membership=new Map();for(const c of store.collections)for(const id of new Set(c.slots.map(s=>s.entryId).filter(Boolean)))membership.set(id,(membership.get(id)||0)+1);return `<div class="rv29-stats"><header class="rv29-stat-hero"><div><span class="eyebrow">RViw · Biblioteca personal</span><h2>Tu mirada al cine y las series</h2><div class="rv29-hero-count"><strong>${rv29Num(watched.length)}</strong><span>obras vistas</span></div><div class="rv29-hero-track"><i style="--w:${rv29Pct(scores.length,watched.length)}%"></i></div><small>${scores.length} valoradas de ${watched.length} vistas</small></div><div class="rv29-hero-orbit score-tone-${scoreTone(avg)}"><svg viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="76" stroke="#ffffff12" fill="none" stroke-width="5"/><circle class="rv29-hero-ring" cx="90" cy="90" r="76" stroke="currentColor" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="${(avg??0)*10} 100" transform="rotate(-90 90 90)"/></svg><div><span>Nota media</span><strong>${fmtAvg(avg)}</strong><small>${scores.length} valoraciones</small></div></div></header><div class="rv29-stat-toolbar"><div class="rv29-stat-tabs" role="group" aria-label="Tipo de obra">${[['all','Todo'],['movie','Películas'],['tv','Series']].map(([id,n])=>`<button data-rv29-type="${id}" aria-pressed="${rv29Stats.type===id}">${n}</button>`).join('')}</div><span>${rv29Num(count)} fichas en esta vista</span></div><div class="rv29-metrics">${rv29Metric('Películas vistas',rv29Num(movies.length),'film',movies)}${rv29Metric('Series vistas',rv29Num(tv.length),'tv',tv)}${rv29Metric('Pendientes',rv29Num(waiting.length),'clock',waiting)}${rv29Metric('Notas perfectas',rv29Num(perfect.length),'star',perfect,`${rv29Pct(perfect.length,scores.length)}% de valoradas`)}${rv29Metric('Temporadas puntuadas',rv29Num(ratedSeasons.length),'layers',seasonSeries,`${seasonRows.length} temporadas registradas`)}${rv29Metric('Duración de películas',minutes?`${rv29Num(Math.round(minutes/60))} h`:'—','clock',known,`${known.length} con duración · una vez cada una`)}</div><div class="rv29-stat-grid">
+  ${rv29Section('Estado de las valoraciones',rv229Status(a),'rv229-state')}
+  ${rv29Section('Cambios desde la primera impresión',rv229Changes(a),'rv229-history')}
+  ${rv29Section('Distribución de valoraciones',rv29Histogram(scores),'rv29-stat-wide')}${rv29Section('Tus valoraciones',rv29ScoreSummary(scores))}${rv29Section('Biblioteca y colecciones',`<div class="rv29-summary-lines">${[['Fichas guardadas',entries],['Vistas sin nota',watched.filter(e=>!hasScore(e))],['Obras fuera de colecciones',entries.filter(e=>!membership.has(e.id))],['Obras en varias colecciones',entries.filter(e=>(membership.get(e.id)||0)>1)]].map(([n,r])=>`<button data-rv29-stat="${rv29Register(n,r)}"><span>${n}</span><b>${r.length}</b></button>`).join('')}<div><span>Colecciones en la biblioteca</span><b>${store.collections.length}</b></div>${rv229CountLink('Con reproducción registrada',a.logged,'','viewings')}${rv229CountLink(rv29Stats.type==='movie'?'Películas revisitadas':rv29Stats.type==='tv'?'Series revisitadas':'Obras revisitadas',a.revisited,'','viewings')}<button data-rv210-viewings><span>Reproducciones registradas</span><b>${rv29Num(entries.reduce((s,e)=>s+rv210ViewingCount(e),0))}</b></button></div>`)}<div class="rv29-stat-pref-head"><h2>Tus preferencias</h2><label>Ordenar por <select data-rv29-stat-sort><option value="rating" ${rv29Stats.sort==='rating'?'selected':''}>Nota media</option><option value="count" ${rv29Stats.sort==='count'?'selected':''}>Cantidad vista</option></select></label></div>${rv29Section('Géneros',rv29Preferences(watched,'genre'))}${rv29Section('Décadas de estreno',rv29Preferences(watched,'decade'))}${rv29Stats.type==='all'?rv29Section('Películas y series',rv29TypeComparison(watched)):''}${rv29Stats.type!=='movie'?rv29Section('Valoraciones por temporada',rv29SeasonStats(tv)):''}${rv29Section('Reconocimientos de obras',rv29Recognition(watched,a))}${rv29Section('Actividad registrada',rv29Activity(watched))}${rv29Section('Personajes e intérpretes · biblioteca completa',rv29People(),'rv29-stat-wide')}</div></div>`;}
+function rv229Result(x,kind){
+  let detail='',meta='',action='open-entry',name=x.title,photo=x;
+  if(kind==='person'||kind==='character'){
+    name=x.name;photo=x.photo;action=x.kind==='actor'?'rv-actor-open':'open-character';
+    const role=kind==='character',levels=role?null:x.effective;
+    const total=field=>levels?levels.reduce((n,v)=>n+rvCounts(v)[field],0):x[field]||0;
+    meta=x.sub||'';
+    detail=`${role&&x.star?'★ · ':''}${total('classic')} clásicos · ${total('sublime')} sublimes`;
+  }else{
+    const isCompared=rv225StoredRating(x.firstImpressionRating)!==null;
+    if(['compare','status','viewings','vis'].includes(kind))meta=[kindText(x.type),x.year].filter(Boolean).join(' · ');
+    if(kind==='status')meta+=' · '+(isCompared?'Consolidada':x.firstImpression?'Primera impresión activa':'Definitiva');
+    if(kind==='compare'||(isCompared&&kind==='status'))detail=rv229ScoreShift(x);
+    else if(kind==='viewings'){
+      const count=rv210ViewingCount(x);
+      detail=`${rv29Num(count)} ${count===1?'reproducción':'reproducciones'}`;
+    }else if(kind==='vis')detail=`${rv29Num(Number(x.badges)||0)} Vis`;
+    else detail=`<b class="score-tone-${scoreTone(x.rating)}">${hasScore(x)?fmtScore(x):'Sin nota'}</b>`;
+  }
+  return `<button type="button" class="rv29-result" data-rv29-result="${esc(name.toLocaleLowerCase('es'))}" data-action="${action}" data-id="${esc(x.id)}">
+    <span class="rv29-result-art">${poster(photo)}</span>
+    <span class="rv229-result-title"><strong>${esc(name)}</strong>${meta?`<small>${esc(meta)}</small>`:''}</span>
+    <span class="rv229-result-detail">${detail}</span>
+  </button>`;
+}
+function rv29StatsOpen(key){
+  const group=rv29Stats.groups.get(key);if(!group)return;
+  const {label,rows,kind}=group;
+  let list=rows;
+  if(kind==='entry'||kind==='status')list=entrySort(rows,'rated');
+  if(kind==='vis')list=[...rows].sort((a,b)=>(b.badges||0)-(a.badges||0)||a.title.localeCompare(b.title,'es'));
+  if(kind==='character')list=[...rows].sort((a,b)=>b.vis-a.vis||a.name.localeCompare(b.name,'es'));
+  const note=kind==='compare'?'Nota inicial → actual · Ordenadas por la magnitud del cambio':kind==='status'&&rows.some(e=>rv225StoredRating(e.firstImpressionRating)!==null)?'Las notas con flecha muestran la primera impresión y la nota actual.':'';
+  renderModal(label,`<div class="rv29-stat-results">
+    <input type="search" class="rv29-result-search" data-rv29-result-search placeholder="Buscar en ${list.length} resultados" aria-label="Filtrar resultados">
+    ${note?`<p class="rv29-stat-note">${note}</p>`:''}
+    <div class="rv29-result-list">${list.map(x=>rv229Result(x,kind)).join('')||rv29Empty('No hay obras o personas en este grupo.')}</div>
+    <p class="rv29-empty" data-rv229-no-match hidden>Sin coincidencias.</p>
+  </div>`,{size:'wide'});
+}
+function rv229Search(e){
+  if(!e.target.matches('[data-rv29-result-search]'))return;
+  const q=e.target.value.trim().toLocaleLowerCase('es');
+  let shown=0;
+  for(const row of $$('[data-rv29-result]')){
+    row.hidden=!row.dataset.rv29Result.includes(q);
+    if(!row.hidden)shown++;
+  }
+  const empty=$('[data-rv229-no-match]');
+  if(empty)empty.hidden=!!shown||!q;
+}
+
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rv29-type],[data-rv29-stat]');if(!b||UI.page!=='estadisticas')return;if(b.dataset.rv29Type){rv29Stats.type=b.dataset.rv29Type;render();}else if(b.dataset.rv29Stat)rv29StatsOpen(b.dataset.rv29Stat);});
 document.addEventListener('change',e=>{if(e.target.matches('[data-rv29-stat-sort]')){rv29Stats.sort=e.target.value;render();}});
-document.addEventListener('input',e=>{if(!e.target.matches('[data-rv29-result-search]'))return;const q=e.target.value.trim().toLocaleLowerCase('es');for(const row of $$('[data-rv29-result]'))row.hidden=!row.dataset.rv29Result.includes(q);});
+document.addEventListener('input',rv229Search);
 
 /* 2.10 — corrección de reproducciones, sin inventar fechas ni tocar valoraciones. */
 const rv210Viewings={ids:[],query:'',busy:false,type:'all'};

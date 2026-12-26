@@ -2074,3 +2074,133 @@ body:has(.rv223-overlay) .toast{z-index:10001}
 @media(max-height:520px){
  .rv230-dialog[open]{display:block}.rv230-list{overflow:visible}.rv230-head,.rv230-footer{padding-block:9px}
 }
+
+/* RViw 2.31 · Series. El color de las notas sigue la escala de la biblioteca. */
+.rv231-token,.rv231-preserved,.rv231-history,.rv231-reference,.rv231-auto-score,.rv231-season-title,.rv231-extra,.rv231-pager,.rv231-totals,.rv231-grid-head,.rv231-consolidate>span{
+ display:inline-flex;align-items:center;gap:6px;line-height:1.35
+}
+.rv231-token{font-size:11.5px;letter-spacing:.01em;padding:4px 9px;border:1px solid #ae8cde4a;background:#b490f215;color:#d9c1fa;border-radius:7px;font-weight:600;line-height:1.3}
+.rv231-token svg,.rv231-history svg,.rv231-preserved svg{width:14px;height:14px;flex:none}
+.rv231-auto-score{flex-wrap:wrap;gap:5px;min-width:0}
+.rv231-auto-score .rv231-token{font-size:10px;padding:3px 6px}
+.rv210-featured-info .rv231-token{font-size:11px;padding:4px 8px}
+.rv210-recent-score:has(.rv231-token),.media-score .score-with-vis:has(.rv231-token){flex-wrap:wrap;row-gap:5px}
+.rv212-personal-detail .rv231-series-line{gap:14px}
+.rv231-series-line>.rv231-token,.rv231-series-line>.rv1-vis{margin-top:17px}
+.rv212-personal-detail .rv231-reviews-link{margin-left:auto;min-height:39px;padding-inline:12px;font-size:13px;background:none}
+.rv212-personal-detail .rv231-reviews-link+.rv212-edit-link{margin-left:0}
+.rv231-reviews .rv1-reviews{margin:8px 0 0;padding-top:15px}
+.rv231-reviews .rv1-reviews h3{margin:0}
+.rv231-back-row button{padding-left:0}
+.rv231-reviews p,.rv231-reviews strong{overflow-wrap:anywhere}
+.rv231-grid{--paper:#191525;--cell-width:108px;--label-width:97px;margin:16px 0 0;padding:14px 0 0;border-top:1px solid #c9a4f425;min-width:0;font-variant-numeric:tabular-nums}
+.rv231-grid-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;margin:0 0 11px}
+.rv231-grid-head h3{font-size:16px;font-weight:680;letter-spacing:-.015em;margin:0}
+.rv231-totals{gap:8px 18px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.rv231-totals b{color:var(--score-color);font-size:14px;margin-left:4px}
+.rv231-scroll{overflow:auto;max-height:364px;scroll-padding:88px 5px 34px var(--label-width);scrollbar-width:thin;scrollbar-color:#5c4776 transparent}
+.rv231-scroll:focus-visible{outline:1px solid #b693ef85;outline-offset:3px;border-radius:8px}
+.rv231-matrix{width:100%;min-width:calc(var(--label-width) + var(--seasons) * var(--cell-width));table-layout:fixed;border-spacing:0;border-collapse:separate;font-size:13px;line-height:1.2;isolation:isolate;margin:0 auto;color:var(--text)}
+.rv231-matrix :is(th,td){box-sizing:border-box;font-size:inherit;line-height:inherit;text-align:center;padding:2px 3px;min-width:var(--cell-width);border:none;font-weight:550}
+.rv231-matrix th:first-child{position:sticky;left:0;z-index:1;background:var(--paper);width:var(--label-width);min-width:var(--label-width);padding-left:5px;padding-right:14px;text-align:left;color:#ccbedc;font-size:12px}
+.rv231-matrix thead,.rv231-matrix tfoot{position:sticky;top:0;z-index:2;background:var(--paper)}
+.rv231-matrix tfoot{top:auto;bottom:0}
+.rv231-matrix thead th{font-size:12px;color:var(--muted)}
+.rv231-matrix thead button,.rv231-pager button{border:0;background:none;color:#d8c3f2;font-weight:650;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;gap:4px;min-height:27px}
+.rv231-matrix thead button{width:100%;font-size:13px}
+.rv231-matrix thead button svg{opacity:.76}
+.rv231-matrix thead button:hover,.rv231-pager button:enabled:hover{background:#c4a6f516;color:#fff}
+.rv231-matrix thead tr+tr>*{padding-top:4px;padding-bottom:8px;vertical-align:top}
+.rv231-matrix thead tr+tr th{padding-top:8px}
+.rv231-row-grade{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-height:22px;color:var(--score-color)}
+.rv231-row-grade>b{font-size:18px;font-weight:740;letter-spacing:-.02em}
+.rv231-history,.rv231-row-grade .rv231-token{font-size:10px;letter-spacing:0;gap:3px;padding:1px 5px;border-radius:5px}
+.rv231-history{color:#bdaace;font-size:11px}
+.rv231-row-grade .rv231-token svg{width:11px}
+.rv231-matrix tbody th:first-child{color:#b5a7c7;font-weight:480}
+.rv231-matrix tbody tr:hover th{color:#f6eeff}
+.rv231-single .rv231-matrix th:first-child{width:44%;padding-left:2px;font-size:13px}
+.rv231-single .rv231-matrix thead button{width:auto;vertical-align:middle;margin-right:9px}
+.rv231-single .rv231-row-grade{display:inline-flex;vertical-align:middle;flex-direction:row;gap:8px}
+.rv231-single thead tr th{padding-bottom:7px}
+.rv231-single .rv231-matrix tbody th{background:transparent;border-bottom:1px solid #cfb9fa0b}
+.rv231-single .rv231-matrix tbody tr:hover th{background:#cab8ff09}
+.rv231-single .rv231-matrix tbody td{padding-right:0}
+.rv231-single .rv231-matrix tfoot th{font-weight:600}
+.rv231-single .rv231-matrix thead tr th{background:transparent}
+.rv231-single .rv231-matrix thead,.rv231-single .rv231-matrix tfoot,.rv231-single .rv231-matrix tfoot th{background:#181424}
+.rv231-single .rv231-scroll{scroll-padding:56px 5px 36px}
+@media(max-width:650px){
+ .rv231-single .rv231-matrix th:first-child{width:36%;font-size:12px}
+ .rv231-single .rv231-matrix thead button{margin:0}
+ .rv231-single .rv231-row-grade{display:flex}
+ .rv231-single .rv231-scroll{scroll-padding-top:80px}
+}
+.rv231-cell{display:flex;align-items:center;justify-content:center;width:100%;height:27px;font-size:13px;font-weight:680;font-variant-numeric:tabular-nums;position:relative;border-radius:6px;
+ color:color-mix(in srgb,var(--score-color) 88%,white);background:color-mix(in srgb,var(--score-color) 17%,#191626);border:1px solid color-mix(in srgb,var(--score-color) 34%,transparent)}
+.rv231-cell.score-tone-none{font-weight:450;color:#978ba9;background:#292438a3;border-color:#4e435f5e}
+.rv231-cell:hover,.rv231-cell:focus-visible{border-color:var(--score-color);background:color-mix(in srgb,var(--score-color) 26%,#191626);outline:0;box-shadow:0 0 0 1px var(--score-color)}
+.rv231-commented:after{content:"";position:absolute;right:6px;top:6px;border-radius:50%;width:4px;height:4px;background:currentColor}
+.rv231-matrix tfoot tr>*{padding-top:9px;padding-bottom:6px;color:var(--score-color);font-size:14px;font-weight:690}
+.rv231-pager{font-size:12px;color:var(--muted)}
+.rv231-pager button{font-size:18px;width:28px}
+.rv231-selected{background:linear-gradient(90deg,#b08bf118,transparent);box-shadow:-6px 0 #b08bf118}
+.rv231-selected label{color:#e0c4ff}
+.rv231-stat-count{display:block;font-size:11px;color:var(--muted);font-weight:450;margin-top:3px}
+.rv231-edit-head h3{margin:0}
+.rv231-edit-head{flex-wrap:wrap;margin-bottom:5px}
+.rv231-season{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(166px,auto) 160px;gap:8px 14px;align-items:center;padding:11px 0;border-bottom:1px solid #ceaff021}
+.rv231-season-title{flex-wrap:wrap;gap:4px 14px}
+.rv231-season-title strong{flex:1 0 100%;font-size:14px;font-weight:620}
+.rv231-season-title .rv230-link{padding:0;min-height:22px}
+.rv231-reference{flex-wrap:wrap;color:var(--muted);font-size:12px;font-weight:480;gap:3px 6px;margin-top:4px}
+.rv231-season-title .rv231-reference{margin-top:0}
+.rv231-reference b{color:var(--score-color);font-size:13px}
+.rv231-reference>span{color:#c8b2de}
+.rv231-season .selector{width:100%;min-width:0;min-height:38px;font-size:13px;padding:7px 9px}
+.rv231-season .is-calculated{color:#d7b9ff;border-color:#795e9d}
+.rv231-flag.btn,.rv231-preserved{justify-content:center;font-weight:600;font-size:12px;min-height:38px;gap:5px;border:1px solid #9672bd7d;color:#dbbefc;background:#412e5552;border-radius:9px;padding:6px 10px}
+.rv231-flag.is-active,.rv231-flag.btn:not(:disabled):hover{border-color:#b68ee1;background:#523775;color:white}
+.rv231-flag svg,.rv231-consolidate svg{width:16px;height:16px}
+.rv231-preserved{background:none;color:#c7b3db;border-color:transparent;font-weight:480;flex-wrap:wrap}
+.rv231-preserved b{color:#e5cdfd}
+.rv231-extra{background:transparent;border:0;color:#c4b2db;font-size:12px;justify-content:center;padding:9px 4px}
+.rv231-extra span{display:inline-flex;align-items:center;gap:2px;color:#d2a5ff}
+.rv231-extra .vis-icon{width:12px;height:12px}
+.rv231-extra:hover{color:#fff}
+.rv231-consolidate{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;grid-column:1/-1;gap:8px;padding:10px 12px;background:#251b36;border:1px solid #55416c;border-radius:10px;color:#d2bfdc;font-size:12px}
+.rv231-consolidate[hidden]{display:none}
+.rv231-consolidate>span{color:#ddc3ff;margin-right:auto}
+.rv231-consolidate select.selector{width:auto;min-height:30px;margin-left:4px}
+.rv231-detail-fields{padding:0 var(--pad) 20px;display:grid;gap:16px}
+.rv231-detail-fields textarea{resize:vertical}
+.rv231-detail-fields small{margin-left:12px;color:var(--muted)}
+@media(max-width:850px){
+ .rv231-season{grid-template-columns:minmax(0,1fr) auto 148px;gap:6px 12px}
+ .rv231-season-title{grid-column:1/3}
+ .rv231-extra{grid-column:3;justify-self:end}
+ .rv231-flag.btn,.rv231-preserved{grid-column:2}
+ .rv231-consolidate{justify-content:flex-start}
+ .rv231-consolidate>span{flex:1 0 100%}
+ .rv231-grid{--cell-width:92px;--label-width:83px}
+}
+@media(max-width:650px){
+ .rv212-personal-detail .rv212-personal-actions{gap:8px 10px;display:grid;grid-template-columns:auto minmax(0,1fr)}
+ .rv212-personal-detail .rv212-personal-actions .btn{font-size:12px;min-height:36px;min-width:0;margin:0;padding:6px 7px}
+ .rv212-personal-detail .rv231-series-line{gap:6px 9px}
+ .rv231-series-line>.rv231-token{font-size:10px;padding:3px 5px}
+ .rv231-series-line>.rv1-vis{margin:0}
+ .rv231-season{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px 5px}
+ .rv231-season-title{grid-column:1}.rv231-extra{grid-column:2}
+ .rv231-flag.btn,.rv231-preserved{grid-column:1;font-size:11px;padding:6px 3px;line-height:1.2}
+ .rv231-season .selector{font-size:12px;padding-inline:3px}
+ .rv231-totals,.rv231-grid-head{gap:5px 12px}
+ .rv231-grid{--cell-width:83px;--label-width:79px;margin-top:10px}
+ .rv231-scroll{max-height:min(375px,56dvh)}
+ .rv231-matrix th:first-child{font-size:11px;padding-inline:0 7px}
+ .rv231-cell{height:31px;font-size:12px}
+ .rv231-row-grade>b{font-size:16px}
+ .rv231-totals{font-size:11px}.rv231-totals b{font-size:12px;margin-left:1px}
+ .rv231-reviews .review-entry-heading{flex-wrap:wrap}
+}
+

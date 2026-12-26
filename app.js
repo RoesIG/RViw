@@ -97,7 +97,14 @@ const latestViewing = e => rv210ViewingDates(e).at(-1)||'';
 const rv210Recent = entries => entries.filter(e=>latestViewing(e)).sort((a,b)=>Date.parse(latestViewing(b))-Date.parse(latestViewing(a))||a.title.localeCompare(b.title,'es'));
 const rv210DateLabel = date => date?new Date(date.length===10?date+'T12:00:00':date).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'}):'Sin fecha registrada';
 function rv210CorrectViewing(e,delta,dateIndex=null){const dates=rv210ViewingDates(e),count=rv210ViewingCount(e);if(delta>0){e.watchCount=count+1;e.viewings=dates;return;}if(!count)return;if(dateIndex!==null){if(!Number.isInteger(dateIndex)||dateIndex<0||dateIndex>=dates.length)return;dates.splice(dateIndex,1);}else if(count<=dates.length)dates.shift();e.watchCount=count-1;e.viewings=e.watchCount?dates:[];}
-const entrySort = (arr,sort) => [...arr].sort((a,b)=>sort==='az'?a.title.localeCompare(b.title,'es'):sort==='year'?(Number(b.year)||0)-(Number(a.year)||0):sort==='recent'?latestViewing(b).localeCompare(latestViewing(a)):(Number(b.rating??-1)-Number(a.rating??-1))||(Number(b.badges||0)-Number(a.badges||0))||a.title.localeCompare(b.title,'es'));
+const entrySort = (arr,sort) => {
+ const values=new Map();
+ function value(e){
+   if(!values.has(e))values.set(e,scoreValue(e)??rv231Auto(e)??-1);
+   return values.get(e);
+ }
+ return [...arr].sort((a,b)=>sort==='az'?a.title.localeCompare(b.title,'es'):sort==='year'?(Number(b.year)||0)-(Number(a.year)||0):sort==='recent'?latestViewing(b).localeCompare(latestViewing(a)):(value(b)-value(a))||(Number(b.badges||0)-Number(a.badges||0))||a.title.localeCompare(b.title,'es'));
+};
 const collectionTypeName = kind => ({universe:'Universo',saga:'Saga',trilogy:'Trilogía',custom:'Colección'})[kind]||'Colección';
 
 
@@ -374,7 +381,7 @@ function cleanReviews(value){
    const id=typeof r.id==='string'&&/^[\w-]{3,100}$/.test(r.id)?r.id:uuid();
    const date=typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:(typeof r.createdAt==='string'?r.createdAt.slice(0,10):ISO().slice(0,10));
    const score=r.rating===null||r.rating===''||r.rating===undefined?null:Number(r.rating);
-   return {id,kind:r.kind==='initial'?'initial':'later',date,text:String(r.text||'').slice(0,20000),rating:Number.isFinite(score)&&score>=0&&score<=10&&Number.isInteger(score*2)?score:null,badges:Math.min(5,Math.max(0,Math.floor(Number(r.badges)||0))),createdAt:typeof r.createdAt==='string'?r.createdAt:ISO(),updatedAt:typeof r.updatedAt==='string'?r.updatedAt:ISO()};
+   return {id,kind:r.kind==='initial'?'initial':'later',date,text:String(r.text||'').slice(0,20000),rating:Number.isFinite(score)&&score>=0&&score<=10&&Number.isInteger(score*10)?score:null,badges:Math.min(5,Math.max(0,Math.floor(Number(r.badges)||0))),createdAt:typeof r.createdAt==='string'?r.createdAt:ISO(),updatedAt:typeof r.updatedAt==='string'?r.updatedAt:ISO()};
  }).filter(r=>{if(seenIds.has(r.id))return false;seenIds.add(r.id);return true});
 }
 const localDate = () => {const d=new Date(),f=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${f(d.getMonth()+1)}-${f(d.getDate())}`};
@@ -465,8 +472,8 @@ function characterTile(c,work=null,overflow=false){const photo=rv221AppearancePh
 function reviewSection(e,personal=false){
  const reviews=cleanReviews(e.reviews);
  const sorted=[...reviews].sort((a,b)=>(a.kind==='initial'?0:1)-(b.kind==='initial'?0:1)||a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt));
- return `<section class="rv1-reviews"><div class="spotlight-header"><h3>Reseñas</h3><button class="btn small outline" data-action="add-review">${svg('plus',15)} ${reviews.length?'Añadir reseña':'Escribir primera reseña'}</button></div>
- ${reviews.length?`${personal?'':'<p class="small-text review-intro">Un historial de tus impresiones. Estas notas no alteran la valoración oficial ni el Top.</p>'}<div class="review-history">${sorted.map((r,i)=>`<article class="review-entry"><div class="review-entry-heading"><div><span class="review-category">${r.kind==='initial'?'Primera reseña':'Nueva reproducción'}</span><time datetime="${esc(r.date)}">${esc(niceReviewDate(r.date))}</time></div><div class="review-entry-actions"><button class="btn small ghost" data-action="edit-review" data-id="${esc(r.id)}">Editar</button><button class="btn small ghost review-delete" data-action="delete-review" data-id="${esc(r.id)}" aria-label="Eliminar reseña">${svg('edit',13)} Eliminar</button></div></div>${r.rating!==null||r.badges?`<div class="review-score-line">${r.rating!==null?`<span class="review-score score-tone-${scoreTone(r.rating)}">${decimal(r.rating)}</span>`:''}${badges(r.badges)}</div>`:''}<p class="review-text">${r.text.trim()?esc(r.text):'<span class="small-text">Sin comentario escrito.</span>'}</p></article>`).join('')}</div>`:personal?'<p class="small-text">Sin reseñas todavía.</p>':'<p class="small-text">Todavía no has escrito ninguna reseña. Guarda lo que te hizo sentir esta historia, y añade más cuando vuelvas a verla.</p>'}</section>`;
+ return `<section class="rv1-reviews"><div class="spotlight-header"><h3>${e.type==='tv'?'Serie':'Película'}</h3><button class="btn small outline" data-action="add-review">${svg('plus',15)} ${reviews.length?'Añadir reseña':'Escribir primera reseña'}</button></div>
+ ${reviews.length?`${personal?'':'<p class="small-text review-intro">Un historial de tus impresiones. Estas notas no alteran la valoración oficial ni el Top.</p>'}<div class="review-history">${sorted.map((r,i)=>`<article class="review-entry"><div class="review-entry-heading"><div><span class="review-category">${r.kind==='initial'?'Primera reseña':'Nueva reproducción'}</span><time datetime="${esc(r.date)}">${esc(niceReviewDate(r.date))}</time></div><div class="review-entry-actions"><button class="btn small ghost" data-action="edit-review" data-id="${esc(r.id)}">Editar</button><button class="btn small ghost review-delete" data-action="delete-review" data-id="${esc(r.id)}" aria-label="Eliminar reseña">${svg('edit',13)} Eliminar</button></div></div>${r.rating!==null||r.badges?`<div class="review-score-line">${r.rating!==null?`<span class="review-score score-tone-${scoreTone(r.rating)}">${decimal(r.rating)}</span>`:''}${badges(r.badges)}</div>`:''}<p class="review-text">${r.text.trim()?esc(r.text):'<span class="small-text">Sin comentario escrito.</span>'}</p></article>`).join('')}</div>`:personal?`<p class="small-text">${e.type==='tv'?'Aún no has escrito una reseña general de la serie.':'Aún no has escrito una reseña de esta película.'}</p>`:'<p class="small-text">Todavía no has escrito ninguna reseña. Guarda lo que te hizo sentir esta historia, y añade más cuando vuelvas a verla.</p>'}</section>`;
 }
 function reviewForm(e,r=null){
  const first=!r&&!(e.reviews||[]).length;
@@ -487,8 +494,8 @@ function rv27SeasonRows(e){
  for(const key of Object.keys(ratings)){const n=Number(key);if(Number.isInteger(n)&&n>=1&&!rows.has(n))rows.set(n,{number:n,episodes:0});}
  return [...rows.values()].sort((a,b)=>a.number-b.number).map(row=>{const raw=ratings[row.number],n=Number(raw);return {...row,rating:raw!==null&&raw!==undefined&&raw!==''&&(typeof raw==='number'||typeof raw==='string'&&raw.trim()!=='')&&Number.isFinite(n)&&n>=0&&n<=10?n:null};});
 }
-function rv27SeasonAverage(e){const values=rv27SeasonRows(e).filter(x=>x.rating!==null).map(x=>x.rating);return values.length?values.reduce((a,b)=>a+b,0)/values.length:null;}
-function rv27AverageMarkup(e){const avg=rv27SeasonAverage(e);return avg===null?'':`<span class="rv27-season-average"><span class="rv27-score-label">Promedio de temporadas</span><strong class="score-tone-${scoreTone(avg)}">${fmtAvg(avg)}</strong></span>`;}
+function rv27SeasonAverage(e){return rv231Series(e)?.average??null}
+function rv27AverageMarkup(e){const avg=rv27SeasonAverage(e);return avg===null?'':`<span class="rv27-season-average"><span class="rv27-score-label">Promedio de temporadas</span><strong class="score-tone-${scoreTone(avg)}">${rv231Exact(avg)}</strong></span>`;}
 
 // RViw 2.30 · Las anotaciones opcionales viven en la temporada, junto a sus metadatos.
 // Se conservan en copias v3. Abrir una ficha no crea temporadas ni valoraciones.
@@ -496,8 +503,7 @@ const rv230Limit=9999;
 function rv230SeasonIndex(e,number){
  return (e.seasons||[]).findIndex(s=>Number(s?.number??s?.season_number)===number);
 }
-function rv230Chapters(e,number){
- const season=e.seasons?.[rv230SeasonIndex(e,number)];
+function rv230Chapters(e,number,season=e.seasons?.[rv230SeasonIndex(e,number)]){
  const total=Number(season?.episodes??season?.episode_count);
  const notes={};
  for(const [key,item] of Object.entries(season?.episodeReviews||{})){
@@ -511,29 +517,314 @@ function rv230Chapters(e,number){
 function rv230Last(notes){return Number(Object.keys(notes).at(-1))||0}
 function rv230Summary({notes,total}){
  const scored=Object.values(notes).filter(hasScore), count=scored.length, average=avgEntries(scored);
- const display=average===null?'—':average.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:2});
+ const display=rv231Exact(average);
  return {count,average,display,progress:total?`${count}/${total}`:String(count)};
 }
-function rv230Link(e,row){
- const data=rv230Chapters(e,row.number),summary=rv230Summary(data);
- const count=data.total?summary.progress:summary.count?`${summary.count}/—`:'';
- const avg=summary.count?`<span class="rv230-mean score-tone-${scoreTone(summary.average)}">Prom. ${summary.display}</span>`:'';
- return `<button type="button" class="rv230-link" data-action="episodes" data-season="${row.number}" aria-label="Capítulos de la temporada ${row.number}${count?', '+summary.progress+' puntuados':''}${avg?', promedio '+summary.display:''}">
-   <span>Capítulos${count?' '+count:''}</span>${avg}${svg('arrow',14)}</button>`;
+
+// 2.31 · Proyección de lectura. Las medias nunca se escriben en rating o seasonRatings.
+function rv231Mean(values){
+ if(!values.length)return null;
+ // Suma compensada para no encadenar redondeos entre capítulos y temporadas.
+ let sum=0,lost=0;
+ for(const value of values){const next=value-lost,x=sum+next;lost=(x-sum)-next;sum=x}
+ return sum/values.length;
 }
-function rv230EditSeason(e,row){
- return `<div class="season-row rv230-season-row"><div><span>Temporada ${row.number}</span>${rv230Link(e,row)}</div>
-  <select class="selector" data-action="season-rate" data-season="${row.number}" aria-label="Nota de temporada ${row.number}">${ratingOptions(row.rating)}</select></div>`;
+function rv231Rounded(n,digits=1){
+ if(n==null)return null;
+ const scale=10**digits,x=n*scale;
+ return Math.round(x+Number.EPSILON*Math.max(1,x)*3)/scale;
 }
+function rv231Exact(n){
+ return n==null?'—':rv231Rounded(n,2).toFixed(2).replace('.',',');
+}
+function rv231Short(n){
+ return n==null?'—':decimal(rv231Rounded(n));
+}
+function rv231Series(e){
+ if(e?.type!=='tv')return null;
+ const raw=new Map();
+ for(const s of e.seasons||[]){
+   const n=Number(s?.number??s?.season_number);
+   if(!raw.has(n))raw.set(n,s);
+ }
+ const all=[];
+ const seasons=rv27SeasonRows(e).map(row=>{
+   const source=raw.get(row.number)||{},chapters=rv230Chapters(e,row.number,source);
+   const scores=Object.values(chapters.notes).filter(hasScore).map(x=>x.rating);
+   for(const v of scores)all.push(v);
+   const average=rv231Mean(scores),manual=row.rating,initial=rv225StoredRating(source.firstImpressionRating);
+   return {...row,...chapters,average,count:scores.length,last:rv230Last(chapters.notes),
+     effective:manual??average,derived:manual===null&&average!==null,
+     firstImpression:manual!==null&&source.firstImpression===true&&initial===null,initial,
+     review:typeof source.review==='string'?source.review.slice(0,20000):'',
+     badges:Math.min(5,Math.max(0,Math.trunc(Number(source.badges)||0)))};
+ });
+ const average=rv231Mean(seasons.map(s=>s.effective).filter(n=>n!==null));
+ const episodes=rv231Mean(all),manual=scoreValue(e);
+ return {seasons,average,episodes,count:all.length,effective:manual??average,derived:manual===null&&average!==null};
+}
+function rv231HasSeriesScore(e){return e?.type==='tv'&&rv231Series(e).effective!==null}
+function rv231Library(e){return !!e.watched||rv231HasSeriesScore(e)}
+function rv231Auto(e){return e?.type==='tv'&&!hasScore(e)?rv231Series(e).average:null}
+function rv231Token(label='Promedio'){
+ return `<span class="rv231-token">${label}</span>`;
+}
+function rv231Score(e,series){
+ const value=series.derived?rv231Rounded(series.effective):series.effective;
+ const tag=series.derived?rv231Token():e.firstImpression&&hasScore(e)?rv231Token(rv225ImpressionGlyph()+'Primera impresión'):'';
+ return `<div class="rv1-score-line rv27-series-score rv231-series-line">
+  <span class="rv27-general-wrap"><span class="rv27-score-label">General</span><span class="rv1-score-wrap">
+   ${e.rating===10?'<span class="rv1-score-star" aria-label="Nota perfecta">★</span>':''}
+   <span class="rv1-score score-tone-${scoreTone(value)}">${series.derived?rv231Short(value):fmtScore(e)}</span>
+  </span></span>${tag}
+  <span class="rv1-vis">${badges(e.badges)}<small>${Number(e.badges)||0} Vis</small></span>
+ </div>`;
+}
+function rv231Small(e,auto){
+ return auto===null?smallScore(e):`<span class="rv231-auto-score"><span class="media-score-number score-tone-${scoreTone(rv231Rounded(auto))}"><span>${rv231Short(auto)}</span></span>${rv231Token()}</span>`;
+}
+// La primera opción quita la elección personal. La sugerencia numérica se puede fijar explícitamente.
+function rv231Options(value,average=null,allowAuto=true){
+ const choices=Array.from({length:21},(_,i)=>i/2);
+ for(const x of [value,rv231Rounded(average)])if(x!=null&&!choices.includes(x))choices.push(x);
+ const label=allowAuto&&average!==null?`Promedio · ${rv231Short(average)}`:'Sin puntuar';
+ return `<option value="" ${value==null?'selected':''}>${label}</option>`+choices.sort((a,b)=>a-b).map(n=>
+  `<option value="${n}" ${value===n?'selected':''}>${decimal(n)}</option>`).join('');
+}
+function rv231Reference(average,label){
+ return average===null?'':`<span class="rv231-reference">${esc(label)} <b class="score-tone-${scoreTone(average)}">${rv231Exact(average)}</b><span aria-label="aproximación">≈ ${rv231Short(average)}</span></span>`;
+}
+function rv231RowGrade(row){
+ const value=row.derived?rv231Rounded(row.effective):row.effective;
+ const tag=row.derived?rv231Token():row.firstImpression?rv231Token(rv225ImpressionGlyph()+'<span>Primera impresión</span>'):'';
+ const original=row.initial!==null?`<small class="rv231-history" title="Primera impresión conservada">${rv225ImpressionGlyph()}${decimal(row.initial)}</small>`:'';
+ return `<span class="rv231-row-grade score-tone-${scoreTone(value)}"><b>${value===null?'—':row.derived?rv231Short(value):decimal(value)}</b>${tag}${original}</span>`;
+}
+function rv231Cell(row,n){
+ const data=row.notes[n],rating=data?.rating??null;
+ if(n>(row.total||row.last))return `<td class="rv231-void" aria-label="${row.total?'Sin capítulo':'Total sin definir'}"></td>`;
+ const review=!!data?.review.trim(),name=`Temporada ${row.number}, capítulo ${n}, ${rating===null?'sin puntuar':decimal(rating)}${review?', con reseña':''}`;
+ return `<td><button type="button" data-action="episodes" data-season="${row.number}" data-episode-target="${n}" class="rv231-cell score-tone-${scoreTone(rating)}${review?' rv231-commented':''}" title="${esc(name)}" aria-label="${esc(name)}">${rating===null?'—':decimal(rating)}</button></td>`;
+}
+function rv231Table(series,page=0){
+ const seasons=series.seasons;
+ if(!seasons.length)return '';
+ const single=seasons.length===1,used=seasons.some(s=>s.last>0);
+ // No desplegar filas vacías en las bibliotecas que solo usan notas de temporada.
+ const max=used?seasons.reduce((m,s)=>Math.max(m,s.total||s.last),0):0;
+ const length=Math.max(8,Math.min(80,Math.floor(2200/seasons.length)));
+ const start=page*length+1,end=Math.min(start+length-1,max);
+ let rows='';
+ for(let n=start;n<=end;n++){
+   rows+=`<tr><th scope="row">${single?'Capítulo':'Cap.'} ${n}</th>${seasons.map(s=>rv231Cell(s,n)).join('')}</tr>`;
+ }
+ const nav=max>length?`<div class="rv231-pager"><button type="button" data-action="grid-page" data-index="${page-1}" aria-label="Filas anteriores" ${page?'':'disabled'}>‹</button><span>${start}–${end} de ${max}</span><button type="button" data-action="grid-page" data-index="${page+1}" aria-label="Filas siguientes" ${end<max?'':'disabled'}>›</button></div>`:'';
+ const summaries=[];
+ if(seasons.length>1&&series.average!==null)summaries.push(['Temporadas',series.average]);
+ if(seasons.length>1&&series.episodes!==null)summaries.push(['Capítulos',series.episodes]);
+ const info=summaries.map(([name,v])=>`<span>Prom. ${name.toLowerCase()} <b class="score-tone-${scoreTone(v)}">${rv231Exact(v)}</b></span>`).join('');
+ const top=seasons.map(s=>`<th scope="col"><button type="button" data-action="episodes" data-season="${s.number}" aria-label="Capítulos de la temporada ${s.number}" title="Ver capítulos de la temporada ${s.number}">${single?'Temporada ':'T'}${s.number}${svg('arrow',12)}</button>${single?rv231RowGrade(s):''}</th>`).join('');
+ return `<section class="rv231-grid${single?' rv231-single':''}${used?'':' rv231-only-seasons'}" style="--seasons:${seasons.length}" data-page-index="${page}" aria-label="Valoraciones de la serie">
+    <div class="rv231-grid-head"><h3>${used?'Valoraciones por capítulo':'Temporadas'}</h3>${info?`<div class="rv231-totals">${info}</div>`:''}${nav}</div>
+    <div class="rv231-scroll" tabindex="0" role="region" aria-label="Notas por capítulo y temporada">
+      <table class="rv231-matrix" aria-label="Valoraciones por temporada">
+       <thead><tr><th scope="col">${single?(used?'Capítulo':'Nota'):'Temporada'}</th>${top}</tr>
+       ${single?'':`<tr><th scope="row">Nota</th>${seasons.map(s=>`<td>${rv231RowGrade(s)}</td>`).join('')}</tr>`}</thead>
+       ${rows?`<tbody>${rows}</tbody>`:''}
+       ${series.count?`<tfoot><tr><th scope="row" title="Promedio de capítulos">Promedio</th>${seasons.map(s=>`<td class="score-tone-${scoreTone(s.average)}">${rv231Exact(s.average)}</td>`).join('')}</tr></tfoot>`:''}
+      </table>
+    </div>
+ </section>`;
+}
+function rv231MoveGrid(index){
+ const previous=$('.rv231-grid');
+ if(!previous||!UI.detail||index<0)return;
+ const x=$('.rv231-scroll',previous).scrollLeft;
+ previous.outerHTML=rv231Table(rv231Series(rv230Source(UI.detail)),index);
+ const el=$('.rv231-scroll');el.scrollLeft=x;el.focus({preventScroll:true});
+}
+
+
+function rv231EditSeason(row){
+ const n=row.number,active=row.firstImpression,manual=row.rating;
+ const history=row.initial!==null?`<span class="rv231-preserved" title="Primera impresión conservada">${rv225ImpressionGlyph()}Primera impresión <b>${decimal(row.initial)}</b></span>`:'';
+ const action=active?'season-open':'season-mark';
+ const status=history||`<button class="btn rv231-flag ${active?'is-active':''}" type="button" data-action="${action}" data-season="${n}" ${manual===null?'disabled title="Elige una nota de temporada para marcar tu primera impresión"':''} ${active?'aria-expanded="false" title="Consolidar la primera impresión" aria-label="Consolidar la primera impresión de temporada"':''}>${rv225ImpressionGlyph()}${active?'Consolidar':'Primera impresión'}</button>`;
+ return `<div class="rv231-season" data-row-season="${n}">
+   <div class="rv231-season-title"><strong>Temporada ${n}</strong>
+     <button type="button" data-action="episodes" class="rv230-link" data-season="${n}">Capítulos ${row.total?row.count+'/'+row.total:row.count||''}${svg('arrow',13)}</button>
+     ${rv231Reference(row.average,'Prom.')}
+   </div>
+   <button type="button" class="rv231-extra" data-action="season-details" data-season="${n}" title="Vis y reseña de temporada">${row.badges?`<span>${row.badges} ${visIcon}</span>`:''}${row.review.trim()?'Reseña':'Vis y reseña'} ${svg('edit',13)}</button>
+   ${status}
+   <select class="selector${row.derived?' is-calculated':''}" data-action="season-rate" data-season="${n}" aria-label="Nota de temporada ${n}">${rv231Options(manual,row.average)}</select>
+   ${active?`<div class="rv231-consolidate" hidden>
+    <span>${rv225ImpressionGlyph()}Primera impresión <b>${decimal(manual)}</b></span>
+    <label>Nota consolidada <select class="selector" data-second>${rv231Options(manual,row.average,false)}</select></label>
+    <button type="button" class="btn primary small" data-action="season-confirm" data-season="${n}">Consolidar nota</button>
+    <button type="button" class="btn small ghost" data-action="season-unmark" data-season="${n}">Quitar marca</button>
+    <button type="button" class="btn small ghost" data-action="season-open" data-season="${n}">Cancelar</button>
+   </div>`:''}
+  </div>`;
+}
+function rv231Editor(data){
+ return `<div class="divider"></div><div class="section-head rv231-edit-head"><div><h3>Temporadas</h3>
+    ${data.episodes!==null?rv231Reference(data.episodes,'Promedio de capítulos'):''}</div>
+    <button type="button" class="btn small outline" data-action="add-season">+ Temporada</button></div>
+   ${data.seasons.length?data.seasons.map(rv231EditSeason).join(''):'<p class="small-text">Añade una temporada para puntuarla o valorar sus capítulos.</p>'}`;
+}
+// El estado de una temporada se guarda en su propio registro de metadatos.
+// Las notas manuales conservan el formato seasonRatings usado antes de 2.31.
+async function rv231WriteSeason(detail,n,action,value){
+ const old=rv230Entry(detail),source=rv230Source(detail);
+ const row=rv231Series(source)?.seasons.find(r=>r.number===n);
+ if(!row)throw Error('No se encontró la temporada.');
+ const ratings={...(source.seasonRatings||{})};
+ const season={...(source.seasons?.[rv230SeasonIndex(source,n)]||{number:n,name:`Temporada ${n}`})};
+ const score=rv225StoredRating(value);
+ if(action==='season-rate'){
+   if(value===''){delete ratings[n];delete season.firstImpression}
+   else if(score!==null)ratings[n]=score;
+   else throw Error('Nota incorrecta.');
+ }else if(action==='season-mark'&&row.rating!==null&&row.initial===null){
+   season.firstImpression=true;
+ }else if(action==='season-unmark'&&row.firstImpression){
+   delete season.firstImpression;
+ }else if(action==='season-confirm'&&row.firstImpression&&score!==null){
+   season.firstImpressionRating=row.rating;
+   delete season.firstImpression;
+   ratings[n]=score;
+ }else if(action==='season-details'){
+   const text=String(value.review||'').trim().slice(0,20000);
+   if(text)season.review=text;else delete season.review;
+   if(value.badges)season.badges=Math.min(5,Math.max(0,Math.floor(value.badges)));else delete season.badges;
+ }else throw Error('Revisa la nota de esta temporada.');
+ const seasons=[...(source.seasons||[])],idx=rv230SeasonIndex(source,n);
+ if(idx<0)seasons.push(season);else seasons[idx]=season;
+ const e=old||createEntry(detail);
+ const prev={seasons:e.seasons,seasonRatings:e.seasonRatings,updatedAt:e.updatedAt},demo=store.settings.demo;
+ Object.assign(e,{seasons,seasonRatings:ratings,updatedAt:ISO()});
+ if(!old)e.pending=true;
+ store.settings.demo=false;
+ try{await saveStore()}catch(err){
+   if(old)Object.assign(e,prev);else store.entries=store.entries.filter(x=>x!==e);
+   store.settings.demo=demo;throw err;
+ }
+ return e;
+}
+function rv231SeasonDetail(detail,n){
+ const row=rv231Series(rv230Source(detail)).seasons.find(r=>r.number===n);
+ if(!row)return;
+ const dialog=document.createElement('dialog');
+ dialog.className='rv230-dialog rv231-detail-dialog';dialog.setAttribute('aria-labelledby','rv231-season-title');
+ dialog.innerHTML=`<header class="rv230-head"><div><div class="eyebrow">${esc(detail.title)}</div><h2 id="rv231-season-title">Temporada ${n}</h2></div><button type="button" class="close" data-cancel aria-label="Cerrar">×</button></header>
+   <div class="rv231-detail-fields"><div class="field"><label>Vis de temporada</label><div class="badges-picker">${Array.from({length:5},(_,i)=>`<button type="button" class="vis-button" data-vis="${i+1}" aria-label="${i+1} Vis">${visIcon}</button>`).join('')}<small></small></div></div>
+   <label class="field">Reseña de temporada<textarea maxlength="20000" rows="6" placeholder="Tu valoración de la temporada"></textarea></label></div>
+   <footer class="rv230-footer"><p role="alert" hidden></p><div class="rv230-actions"><button type="button" class="btn ghost" data-cancel>Cancelar</button><button type="button" class="btn primary" data-save>Guardar</button></div></footer>`;
+ const text=$('textarea',dialog);text.value=row.review;
+ let level=row.badges,busy=false;
+ function refresh(){
+   for(const b of $$('[data-vis]',dialog)){
+     b.classList.toggle('on',Number(b.dataset.vis)<=level);
+     b.setAttribute('aria-pressed',String(Number(b.dataset.vis)===level));
+   }
+   $('small',dialog).textContent=`${level} / 5`;
+ }
+ function finish(){dialog.close();dialog.remove()}
+ function cancel(){
+   if(!busy&&((level===row.badges&&text.value===row.review)||confirm('¿Descartar los cambios sin guardar?')))finish();
+ }
+ dialog.addEventListener('keydown',ev=>ev.stopPropagation());
+ dialog.addEventListener('cancel',ev=>{ev.preventDefault();cancel()});
+ dialog.addEventListener('click',async ev=>{
+   const button=ev.target.closest('button');if(!button||busy)return;
+   if(button.hasAttribute('data-cancel'))return cancel();
+   if(button.dataset.vis){const next=Number(button.dataset.vis);level=level===next?0:next;refresh();return}
+   if(!button.hasAttribute('data-save'))return;
+   busy=true;button.disabled=true;text.readOnly=true;
+   let entry;
+   try{entry=await rv231WriteSeason(detail,n,'season-details',{review:text.value,badges:level})}
+   catch(err){busy=false;button.disabled=false;text.readOnly=false;const p=$('p',dialog);p.hidden=false;p.textContent='No se pudo guardar. Puedes volver a intentarlo.';return}
+   finish();if(UI.detail===detail){UI.detail=entry;render();renderDetailModal()}
+   toast('Temporada guardada.');
+ });
+ refresh();document.body.append(dialog);dialog.showModal();
+}
+async function rv231SeasonAction(action,button){
+ const detail=UI.detail,n=Number(button.dataset.season),block=button.closest('[data-row-season]');
+ if(!block||detail?.type!=='tv'||block.dataset.saving)return;
+ if(action==='season-details')return rv231SeasonDetail(detail,n);
+ if(action==='season-open'){
+   const panel=$('.rv231-consolidate',block);panel.hidden=!panel.hidden;
+   const opener=$('.rv231-flag',block);opener.setAttribute('aria-expanded',String(!panel.hidden));
+   (panel.hidden?opener:$('[data-second]',panel)).focus();return;
+ }
+ const value=action==='season-confirm'?$('[data-second]',block).value:button.value;
+ const prior=rv231Series(rv230Source(detail)).seasons.find(s=>s.number===n)?.rating;
+ block.dataset.saving='true';block.inert=true;
+ let entry;
+ try{entry=await rv231WriteSeason(detail,n,action,value)}
+ catch(err){
+   if(action==='season-rate')button.value=prior??'';
+   toast('No se guardó el cambio. Se conserva la valoración anterior.');return;
+ }finally{delete block.dataset.saving;block.inert=false}
+ if(UI.detail!==detail)return;
+ UI.detail=entry;render();renderDetailModal();
+ const target=$(`[data-row-season="${n}"] ${action==='season-rate'||action==='season-confirm'?'select':'.rv231-flag'}`);
+ target?.focus({preventScroll:true});
+ toast(action==='season-confirm'?'Nota consolidada. Primera impresión conservada.':action==='season-mark'?'Primera impresión de temporada guardada.':action==='season-unmark'?'Marca de temporada retirada.':'Nota de temporada actualizada.');
+}
+
+
+function rv231ReviewsButton(e,series){
+ const count=cleanReviews(e.reviews).length+(series?.seasons.filter(s=>s.review.trim()).length||0);
+ return `<button type="button" class="btn small outline rv231-reviews-link" data-action="show-reviews">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.4a8.5 8.5 0 0 1-8.7 8.4 9.6 9.6 0 0 1-3.8-.9L3 20.6l1.5-4.9a8.4 8.4 0 0 1-1.2-4.3A8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 8.5 8.4Z"/></svg>
+  Reseñas${count?' ('+count+')':''}</button>`;
+}
+function rv231Reviews(){
+ const e=byId(UI.detail?.id);if(!e)return;
+ if(UI.modalId==='Ficha'){
+   const grid=$('.rv231-grid'),area=$('.rv231-scroll');
+   UI.rv231Origin={scroll:$('.modal')?.scrollTop||0,page:Number(grid?.dataset.pageIndex)||0,x:area?.scrollLeft||0,y:area?.scrollTop||0};
+ }
+ const items=rv231Series(e)?.seasons.filter(s=>s.review.trim())||[];
+ const seasons=items.map(s=>`<article class="review-entry"><div class="review-entry-heading"><span class="review-category">Temporada ${s.number}</span>${badges(s.badges)}</div><p class="review-text">${esc(s.review)}</p></article>`).join('');
+ renderModal('Reseñas',`<div class="rv231-reviews"><div class="rv231-back-row">
+ <button class="btn small ghost" type="button" data-action="reviews-exit">← Volver a la ficha</button></div>
+ ${reviewSection(e,true)}
+ ${items.length?`<h3>Temporadas</h3><div class="review-history">${seasons}</div>`:''}</div>`,{subtitle:e.title});
+ $('[data-action="reviews-exit"]')?.focus({preventScroll:true});
+}
+function rv231Back(){
+ const origin=UI.rv231Origin;UI.rv231Origin=null;
+ renderDetailModal();
+ if(origin?.page&&$('.rv231-grid'))rv231MoveGrid(origin.page);
+ const area=$('.rv231-scroll');if(area&&origin){area.scrollTop=origin.y;area.scrollLeft=origin.x}
+ if(origin&&$('.modal'))$('.modal').scrollTop=origin.scroll;
+ $('.rv231-reviews-link')?.focus({preventScroll:true});
+}
+async function rv231StoreReviews(e,reviews){
+ const old=e.reviews,updated=e.updatedAt,demo=store.settings.demo;
+ e.reviews=reviews;e.updatedAt=ISO();store.settings.demo=false;
+ try{await saveStore()}catch(err){
+   e.reviews=old;e.updatedAt=updated;store.settings.demo=demo;
+   toast('No se pudo guardar. Se conservan las reseñas anteriores.');return false;
+ }
+ render();if(UI.detail?.id===e.id)rv231Reviews();
+ return true;
+}
+
 function rv230Entry(detail){
  return byId(detail.id)||(detail.tmdbId?store.entries.find(e=>e.type==='tv'&&e.tmdbId===Number(detail.tmdbId)):null);
 }
 // Al reabrir desde Buscar, TMDB puede traer temporadas nuevas y carece de las notas locales.
 function rv230Source(detail){
+ if(detail===UI.detail&&detail.id&&UI.rv231Remote?.tmdbId===detail.tmdbId&&detail.tmdbId)detail=UI.rv231Remote;
  if(detail.id||!detail.tmdbId)return detail;
  const saved=rv230Entry(detail);
  if(!saved)return detail;
- const seasons=[...saved.seasons];
+ const seasons=[...(saved.seasons||[])];
  for(const item of detail.seasons||[]){
    const n=Number(item?.number??item?.season_number);
    if(!Number.isInteger(n)||n<1)continue;
@@ -570,7 +861,7 @@ async function rv230Save(detail,number,draft){
  }
  return entry;
 }
-function rv230Open(number){
+function rv230Open(number,target=0){
  const detail=UI.detail;
  if(!detail||detail.type!=='tv'||$('dialog.rv230-dialog'))return;
  const existing=rv230Entry(detail),e=rv230Source(detail);
@@ -579,7 +870,10 @@ function rv230Open(number){
  const draft=rv230Chapters(e,number),original=JSON.stringify(draft);
  const size=20,expanded=new Set();
  let length=draft.total||Math.min(rv230Limit,rv230Last(draft.notes)+1),first=1,busy=false;
- while(first<length&&hasScore(draft.notes[first]))first++;
+ if(Number.isInteger(target)&&target>=1&&target<=length){
+   first=target;
+   if(draft.notes[first]?.review.trim())expanded.add(first);
+ }else while(first<length&&hasScore(draft.notes[first]))first++;
  let page=Math.floor((first-1)/size);
  const dialog=document.createElement('dialog');
  dialog.className='rv230-dialog';
@@ -625,7 +919,7 @@ function rv230Open(number){
    let html='';
    for(let n=start;n<=end;n++){
      const data=draft.notes[n],rating=data?.rating??null,open=expanded.has(n);
-     html+=`<section class="rv230-episode" data-episode="${n}">
+     html+=`<section class="rv230-episode${target===n?' rv231-selected':''}" data-episode="${n}">
        <label for="rv230-note-${n}">Capítulo ${n}</label>
        <button type="button" data-ep-review aria-label="Reseña del capítulo ${n}" aria-controls="rv230-review-${n}" aria-expanded="${open}" class="${data?.review.trim()?'has-review':''}">${svg('edit',14)} <span>Reseña</span></button>
        <select id="rv230-note-${n}" aria-label="Nota del capítulo ${n}" class="selector score-tone-${scoreTone(rating)}">${ratingOptions(rating)}</select>
@@ -679,9 +973,18 @@ function rv230Open(number){
    finish();
    if(UI.detail===detail){
      UI.detail=saved;
-     if(!existing)render();
-     renderDetailModal();
-     $(`#modal-layer [data-action="episodes"][data-season="${number}"]`)?.focus({preventScroll:true});
+     const grid=$('.rv231-grid'),scroll=$('.rv231-scroll');
+     const gridPage=Number(grid?.dataset.pageIndex)||0,gridLeft=scroll?.scrollLeft||0,gridTop=scroll?.scrollTop||0;
+     render();renderDetailModal();
+     if(gridPage&&$('.rv231-grid')&&$('.rv231-pager')){
+       const next=rv231Series(saved),max=Math.max(...next.seasons.map(s=>s.total||s.last));
+       const span=Math.max(8,Math.min(80,Math.floor(2200/next.seasons.length)));
+       rv231MoveGrid(Math.min(gridPage,Math.max(0,Math.floor((max-1)/span))));
+     }
+     const nextScroll=$('.rv231-scroll');
+     if(scroll&&nextScroll){nextScroll.scrollTop=gridTop;nextScroll.scrollLeft=gridLeft}
+     const selector=`#modal-layer [data-action="episodes"][data-season="${number}"]`;
+     ($(selector+`[data-episode-target="${target}"]`)||$(selector))?.focus({preventScroll:true});
    }
    toast('Capítulos guardados.');
  }
@@ -727,22 +1030,32 @@ function rv230Open(number){
  });
  summary();renderRows();
  document.body.append(dialog);dialog.showModal();window.addEventListener('beforeunload',protect);
+ const selected=find(`[data-episode="${first}"]`);
+ if(selected){
+   selected.scrollIntoView({block:'nearest'});
+   if(target)$('select',selected).focus({preventScroll:true});
+ }
 }
 
 
-function rv27SeasonList(e,showBars=true){const rows=rv27SeasonRows(e);return rows.length?`<section class="rv27-season-list" aria-label="Temporadas"><h3>Temporadas</h3><div class="rv27-season-grid" style="--rv-season-rows:${Math.ceil(rows.length/2)}">${rows.map(row=>`<div class="rv27-season-item score-tone-${scoreTone(row.rating)}"><span>Temporada ${row.number}</span><strong>${row.rating===null?'—':decimal(row.rating)}</strong>${showBars&&row.rating!==null?`<span class="rv211-season-track" aria-hidden="true"><i style="--season-fill:${row.rating*10}%"></i></span>`:''}${showBars?rv230Link(e,row):''}</div>`).join('')}</div></section>`:'';}
+function rv27SeasonList(e,showBars=true){
+ const series=rv231Series(e);if(!series?.seasons.length)return '';
+ if(showBars)return rv231Table(series);
+ const rows=series.seasons;
+ return `<section class="rv27-season-list" aria-label="Temporadas"><h3>Temporadas</h3><div class="rv27-season-grid" style="--rv-season-rows:${Math.ceil(rows.length/2)}">${rows.map(row=>`<div class="rv27-season-item score-tone-${scoreTone(row.effective)}"><span>Temporada ${row.number}</span><strong>${row.derived?'≈ '+rv231Short(row.effective):row.rating===null?'—':decimal(row.rating)}${rv224Impression(row)}</strong></div>`).join('')}</div></section>`;
+}
 function detailReadMarkup(e){
+ const series=e.type==='tv'?rv231Series(rv230Source(e)):null;
  const n=Number(e.watchCount)||0;
- return `<div class="rv1-detail rv211-work-detail rv212-personal-detail score-tone-${scoreTone(e.rating)}" data-rv211-work="${esc(e.id)}">
+ return `<div class="rv1-detail rv211-work-detail rv212-personal-detail score-tone-${scoreTone(series?.effective??e.rating)}" data-rv211-work="${esc(e.id)}">
  <div class="rv1-hero rv212-personal-hero">
  <div class="rv211-cover-stage"><div class="rv1-cover">${poster(e)}</div></div>
- <div class="rv1-info"><div class="eyebrow">${kindText(e.type)}${e.year?' · '+esc(e.year):''}</div><h2>${esc(e.title)}</h2><div class="rv1-score-line ${e.type==='tv'?'rv27-series-score':''}"><span class="rv27-general-wrap">${e.type==='tv'?'<span class="rv27-score-label">General</span>':''}<span class="rv1-score-wrap">${Number(e.rating)===10?'<span class="rv1-score-star" aria-label="Nota perfecta">★</span>':''}<span class="rv1-score score-tone-${scoreTone(e.rating)}">${fmtScore(e)}${rv224Impression(e)}</span></span></span><span class="rv1-vis">${badges(e.badges)}<small>${Number(e.badges)||0} Vis</small></span>${rv27AverageMarkup(e)}</div>${rv225ImpressionHistory(e)}</div>
+ <div class="rv1-info"><div class="eyebrow">${kindText(e.type)}${e.year?' · '+esc(e.year):''}</div><h2>${esc(e.title)}</h2>${series?rv231Score(e,series):`<div class="rv1-score-line"><span class="rv27-general-wrap"><span class="rv1-score-wrap">${Number(e.rating)===10?'<span class="rv1-score-star" aria-label="Nota perfecta">★</span>':''}<span class="rv1-score score-tone-${scoreTone(e.rating)}">${fmtScore(e)}${rv224Impression(e)}</span></span></span><span class="rv1-vis">${badges(e.badges)}<small>${Number(e.badges)||0} Vis</small></span></div>`}${rv225ImpressionHistory(e)}</div>
  <section class="rv1-merits"><div class="spotlight-header"><h3>Vis de Mérito</h3><button class="btn small outline" data-action="edit-merits">${svg('edit',15)} Editar méritos</button></div>${meritList(e)||'<p class="small-text">Sin méritos asignados.</p>'}</section>
  ${spotlightMarkup(e,false,true)}
- <div class="actions rv211-work-actions rv212-personal-actions"><button class="btn rv210-viewing-btn" data-action="add-viewing">${svg('eye',19)} Acabo de verla</button><span class="rv210-viewing-meta">${n} ${n===1?'reproducción':'reproducciones'}${latestViewing(e)?`<small>Última: ${esc(rv210DateLabel(latestViewing(e)))}</small>`:''}</span><button class="btn outline rv212-edit-link" data-action="edit-detail">${svg('edit',16)} Editar nota y ficha</button></div>
+ <div class="actions rv211-work-actions rv212-personal-actions"><button class="btn rv210-viewing-btn" data-action="add-viewing">${svg('eye',19)} Acabo de verla</button><span class="rv210-viewing-meta">${n} ${n===1?'reproducción':'reproducciones'}${latestViewing(e)?`<small>Última: ${esc(rv210DateLabel(latestViewing(e)))}</small>`:''}</span>${rv231ReviewsButton(e,series)}<button class="btn outline rv212-edit-link" data-action="edit-detail">${svg('edit',16)} Editar nota y ficha</button></div>
  </div>
- ${rv27SeasonList(e)}
- ${reviewSection(e,true)}</div>`;
+ ${series?rv231Table(series):''}</div>`;
 }
 function characterSort(){const list=[...(store.characters||[])];const order=store.characterOrder||[];
  if(store.characterManualOrder){const positions=new Map(order.map((id,i)=>[id,i]));return list.sort((a,b)=>(positions.get(a.id)??999999)-(positions.get(b.id)??999999))}
@@ -939,7 +1252,7 @@ function homeMeritList(e){
  if(!shown.length)return '';
  return `<span class="merit-badges card home-merit-badges">${shown.map(m=>`<span class="merit-chip" style="--merit-color:${m.color};${rv29Contrast(m.color)}" title="${esc(m.name)}: ${esc(m.description||'Sin descripción')}" aria-label="${esc(m.name)}">${meritIconMarkup(m,15)}<span class="merit-chip-name">${esc(m.name)}</span></span>`).join('')}${hidden.length?`<span class="home-merit-more" title="${esc(hidden.map(m=>m.name).join(' · '))}" aria-label="${hidden.length} méritos adicionales: ${esc(hidden.map(m=>m.name).join(', '))}">+${hidden.length}</span>`:''}</span>`;
 }
-function mediaCard(e,demo=false,home=false){return `<button type="button" class="media-card ${home?'home-summary-card':''}" data-action="${demo?'demo-click':'open-entry'}" data-id="${esc(e.id)}"><div class="media-art">${home?homePoster(e):poster(e)}</div><div class="media-body"><div class="media-title">${esc(e.title)}</div>${hasScore(e)?`<div class="media-valuation-line"><div class="media-score"><span class="score-with-vis">${smallScore(e)}${badges(e.badges)}</span></div><div class="media-merits-zone">${home?homeMeritList(e):meritList(e,'card')}</div></div>`:`<div class="media-sub">${kindText(e.type)} · Sin puntuar</div>`}</div></button>`}
+function mediaCard(e,demo=false,home=false){const auto=rv231Auto(e);return `<button type="button" class="media-card ${home?'home-summary-card':''}" data-action="${demo?'demo-click':'open-entry'}" data-id="${esc(e.id)}"><div class="media-art">${home?homePoster(e):poster(e)}</div><div class="media-body"><div class="media-title">${esc(e.title)}</div>${hasScore(e)||auto!==null?`<div class="media-valuation-line"><div class="media-score"><span class="score-with-vis">${rv231Small(e,auto)}${badges(e.badges)}</span></div><div class="media-merits-zone">${home?homeMeritList(e):meritList(e,'card')}</div></div>`:`<div class="media-sub">${kindText(e.type)} · Sin puntuar</div>`}</div></button>`}
 function collectionSpot(c,demo=false){const avg=demo?c.avg:averageCollection(c);return `<button type="button" class="collection-spot collection-backdrop"${collectionBackdropStyle(c)} data-action="${demo?'demo-click':'open-collection'}" data-id="${esc(c.id)}"><span class="collection-spot-content"><span class="collection-image">${collectionCoverMarkup(c)}</span><span class="collection-info"><strong>${esc(c.name)}</strong>${c.sub?`<p>${esc(c.sub)}</p>`:`<p>${collectionTypeName(c.kind)} · ${collectionMediaName(c)}</p><span class="home-collection-score">${collectionScoreBlock(avg,c.badges)}</span>`}</span></span></button>`}
 
 function homeCarousel(kind,items,renderCard){
@@ -968,8 +1281,8 @@ function statCards(entries,isDemo=false){
 }
 function pendingArt(e){return `<div class="pending-art">${validImg(e?.poster)?`<img class="pending-art-backdrop" src="${esc(e.poster)}" alt="" loading="lazy" decoding="async">`:''}<div class="pending-art-foreground">${poster(e)}</div></div>`}
 function pendingTeaser(items,demo=false){return `<div class="pending-panel"><div class="pending-head"><h2><span>◷</span> Pendientes (${demo?'12':items.length})</h2><button class="btn primary" data-action="surprise">${svg('shuffle',19)} Sorpréndeme</button></div><div class="pending-grid">${items.slice(0,3).map(e=>`<button type="button" class="pending-card" data-action="${demo?'demo-click':'open-entry'}" data-id="${esc(e.id)}">${pendingArt(e)}<strong>${esc(e.title)}</strong></button>`).join('')}<button type="button" class="pending-more" data-action="navigate" data-page="pendientes"><span class="plus">+</span><span>Ver lista completa</span></button></div></div>`}
-function rv210Featured(e,demo=false){return `<button type="button" class="rv210-featured score-tone-${scoreTone(e.rating)}" data-action="${demo?'demo-click':'open-entry'}" data-id="${esc(e.id)}"><span class="rv213-featured-stage"><span class="rv210-featured-art">${poster(e)}</span></span><span class="rv210-featured-info"><span class="rv210-featured-kicker">${svg('eye',15)} ${demo?'Última reproducción · ejemplo':'Última reproducción'}</span><strong>${esc(e.title)}</strong><small>${kindText(e.type)}${e.year?' · '+esc(e.year):''}</small><span class="rv210-featured-score">${hasScore(e)?`${smallScore(e)}${badges(e.badges)}`:''}</span>${!demo?`<small class="rv210-featured-date">${esc(rv210DateLabel(latestViewing(e)))}</small>`:''}<span class="rv210-featured-merits">${homeMeritList(e)}</span></span></button>`;}
-function rv210RecentCard(e,demo=false){return `<button type="button" class="media-card rv210-recent-card" data-action="${demo?'demo-click':'open-entry'}" data-id="${esc(e.id)}"><span class="media-art">${poster(e)}</span><span class="media-body"><strong class="media-title">${esc(e.title)}</strong><span class="rv210-recent-score">${hasScore(e)?smallScore(e):'<small>Sin nota</small>'}${badges(e.badges)}</span></span></button>`;}
+function rv210Featured(e,demo=false){const auto=rv231Auto(e);return `<button type="button" class="rv210-featured score-tone-${scoreTone(e.rating??rv231Rounded(auto))}" data-action="${demo?'demo-click':'open-entry'}" data-id="${esc(e.id)}"><span class="rv213-featured-stage"><span class="rv210-featured-art">${poster(e)}</span></span><span class="rv210-featured-info"><span class="rv210-featured-kicker">${svg('eye',15)} ${demo?'Última reproducción · ejemplo':'Última reproducción'}</span><strong>${esc(e.title)}</strong><small>${kindText(e.type)}${e.year?' · '+esc(e.year):''}</small><span class="rv210-featured-score">${hasScore(e)||auto!==null?`${rv231Small(e,auto)}${badges(e.badges)}`:''}</span>${!demo?`<small class="rv210-featured-date">${esc(rv210DateLabel(latestViewing(e)))}</small>`:''}<span class="rv210-featured-merits">${homeMeritList(e)}</span></span></button>`;}
+function rv210RecentCard(e,demo=false){const auto=rv231Auto(e);return `<button type="button" class="media-card rv210-recent-card" data-action="${demo?'demo-click':'open-entry'}" data-id="${esc(e.id)}"><span class="media-art">${poster(e)}</span><span class="media-body"><strong class="media-title">${esc(e.title)}</strong><span class="rv210-recent-score">${hasScore(e)||auto!==null?rv231Small(e,auto):'<small>Sin nota</small>'}${badges(e.badges)}</span></span></button>`;}
 function renderHome(){const isDemo=store.settings.demo&&store.entries.length===0&&store.collections.length===0;
  const last=isDemo?demoEntries:rv210Recent(store.entries);const cols=isDemo?[{id:'starwars',name:'Star Wars',cover:'assets/demo-starwars.webp',avg:7.8,badges:3,kind:'universe'},{id:'marvel',name:'Universo Marvel',cover:'assets/demo-marvel.webp',sub:'Saga EG: 8,30 · Saga DD: —',badges:0,kind:'universe'}]:store.collections.filter(c=>!c.parentId);
  let html=demoNotice();
@@ -980,7 +1293,7 @@ function renderHome(){const isDemo=store.settings.demo&&store.entries.length===0
 function renderSearch(){return `${UI.pendingLink?`<div class="notice"><span>Buscando ficha para <strong>${esc(collectionById(UI.pendingLink.collectionId)?.name||'tu colección')}</strong>. Selecciona una película o serie para vincularla.</span><button class="btn small outline" data-action="cancel-link">← Volver a la colección</button></div>`:''}<div class="page-intro"><p>Escribe un título en la barra superior para buscar en TMDB, o crea una ficha manual.</p><button class="btn primary" data-action="create-manual">${svg('plus',17)} Película o serie manual</button></div><div class="search-filters">${[['all','Todo'],['movie','Películas'],['tv','Series']].map(([k,label])=>`<button class="chip ${UI.searchType===k?'active':''}" data-action="search-type" data-type="${k}">${label}</button>`).join('')}</div>${UI.searchLoading?`<div class="panel">Buscando «${esc(UI.search)}»…</div>`:UI.searchError?`<div class="empty">${svg('alert')}<strong>${UI.search?`No se pudo buscar «${esc(UI.search)}»`:'Búsqueda no disponible'}</strong><p>${esc(UI.searchError)}</p><div class="actions"><button class="btn primary" data-action="navigate" data-page="ajustes">Ir a Ajustes</button><button class="btn outline" data-action="create-manual">Crear ficha manual</button></div></div>`:UI.results.length?`<div class="media-grid">${UI.results.map(e=>mediaCard({...e,id:`${e.type}:${e.tmdbId}`})).join('')}</div><p class="small-text" style="margin-top:18px">Si no aparece la película que buscas, puedes crear una ficha manual.</p>`:UI.search?`<div class="empty">${svg('search')}<strong>No encontramos resultados</strong><p>Puedes crear el título manualmente y elegir su portada.</p><button class="btn primary" data-action="create-manual">Crear ficha manual</button></div>`:`<div class="empty">${svg('search')}<strong>¿Qué vas a valorar?</strong><p>Busca películas, series y títulos anunciados. Los resultados no se agregan a tu biblioteca hasta que los marques como vistos, pendientes o los puntúes.</p>${!store.settings.tmdbToken?`<button class="btn primary" data-action="navigate" data-page="ajustes">Configurar búsqueda TMDB</button>`:''}</div>`}`}
 function rv217LibraryTerms(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').replace(/[^\p{L}\p{N}]+/gu,' ').trim();}
 function rv217LibraryResults(){
- let list=seen().filter(e=>UI.libraryType==='all'||e.type===UI.libraryType);if(UI.meritFilter!=='all')list=list.filter(e=>UI.meritFilter==='custom'?(e.meritCustom||[]).length:(e.meritFixed||[]).includes(UI.meritFilter));const query=rv217LibraryTerms(UI.libraryQuery),terms=query.split(/\s+/).filter(Boolean);
+ let list=store.entries.filter(rv231Library).filter(e=>UI.libraryType==='all'||e.type===UI.libraryType);if(UI.meritFilter!=='all')list=list.filter(e=>UI.meritFilter==='custom'?(e.meritCustom||[]).length:(e.meritFixed||[]).includes(UI.meritFilter));const query=rv217LibraryTerms(UI.libraryQuery),terms=query.split(/\s+/).filter(Boolean);
  if(terms.length)list=list.filter(e=>[e.title,e.originalTitle].some(title=>{const normalized=rv217LibraryTerms(title);return terms.every(t=>normalized.includes(t));}));
  list=entrySort(list,UI.librarySort);
  return list.length?`<div class="media-grid">${list.map(e=>mediaCard(e)).join('')}</div>`:UI.libraryQuery.trim()?`<div class="empty">${svg('search')}<strong>No hay coincidencias en tu biblioteca</strong><p>Prueba otro título o cambia los filtros.</p></div>`:`<div class="empty">${svg('library')}<strong>No hay obras en esta selección</strong><p>Las películas y series aparecen aquí al puntuarlas o marcarlas como vistas.</p><button class="btn primary" data-action="navigate" data-page="buscar">Buscar película o serie</button></div>`;
@@ -988,8 +1301,8 @@ function rv217LibraryResults(){
 function renderLibrary(){return `<div class="sort-row rv217-library-filters"><div class="search-filters" style="margin:0">${[['all','Todo'],['movie','Películas'],['tv','Series']].map(([v,t])=>`<button class="chip ${UI.libraryType===v?'active':''}" data-action="library-type" data-type="${v}">${t}</button>`).join('')}</div><select class="selector" id="merit-filter" aria-label="Filtrar por Vis de Mérito"><option value="all" ${UI.meritFilter==='all'?'selected':''}>Todos los méritos</option>${MERITS.map(m=>`<option value="${m.id}" ${UI.meritFilter===m.id?'selected':''}>${m.name}</option>`).join('')}<option value="custom" ${UI.meritFilter==='custom'?'selected':''}>Personalizados</option></select><select class="selector" id="library-sort" aria-label="Ordenar biblioteca"><option value="rated" ${UI.librarySort==='rated'?'selected':''}>Por puntuación</option><option value="recent" ${UI.librarySort==='recent'?'selected':''}>Últimas vistas</option><option value="az" ${UI.librarySort==='az'?'selected':''}>Por nombre</option><option value="year" ${UI.librarySort==='year'?'selected':''}>Por año</option></select><label class="rv217-library-search" for="rv217-library-query">${svg('search',18)}<input id="rv217-library-query" type="search" autocomplete="off" aria-label="Buscar en mi biblioteca" placeholder="Buscar en mi biblioteca..." value="${esc(UI.libraryQuery)}"></label></div><div id="rv217-library-results">${rv217LibraryResults()}</div>`;}
 
 function renderOnlyType(type){
- const isSeries=type==='tv';const list=entrySort(seen().filter(e=>e.type===type),UI.librarySort);
- return `<div class="page-intro"><p>${isSeries?'Las temporadas se pueden puntuar por separado, sin alterar la nota general de la serie.':'Cada película conserva su propia valoración y Vis.'}</p><button class="btn primary" data-action="search-media" data-type="${type}">${svg('search',17)} Buscar ${isSeries?'serie':'película'}</button></div>
+ const isSeries=type==='tv';const list=entrySort(store.entries.filter(rv231Library).filter(e=>e.type===type),UI.librarySort);
+ return `<div class="page-intro"><p>${isSeries?'Si todavía no eliges una nota general, verás el promedio de temporadas.':'Cada película conserva su propia valoración y Vis.'}</p><button class="btn primary" data-action="search-media" data-type="${type}">${svg('search',17)} Buscar ${isSeries?'serie':'película'}</button></div>
  <div class="sort-row"><div class="search-filters" style="margin:0"><span class="media-total">${list.length} ${isSeries?(list.length===1?'serie vista':'series vistas'):(list.length===1?'película vista':'películas vistas')}</span></div><select class="selector" id="library-sort" aria-label="Ordenar ${isSeries?'series':'películas'}"><option value="rated" ${UI.librarySort==='rated'?'selected':''}>Por puntuación</option><option value="recent" ${UI.librarySort==='recent'?'selected':''}>Últimas vistas</option><option value="az" ${UI.librarySort==='az'?'selected':''}>Por nombre</option><option value="year" ${UI.librarySort==='year'?'selected':''}>Por año</option></select></div>
  ${list.length?`<div class="media-grid">${list.map(e=>mediaCard(e)).join('')}</div>`:`<div class="empty">${svg(isSeries?'tv':'film')}<strong>${isSeries?'Todavía no tienes series vistas':'Todavía no tienes películas vistas'}</strong><p>${isSeries?'Las series que ya hayas puntuado aparecerán automáticamente aquí; no necesitas crear una colección llamada «Series».':'Las películas que marques como vistas o puntúes aparecerán aquí automáticamente.'}</p><button class="btn primary" data-action="search-media" data-type="${type}">Buscar ${isSeries?'serie':'película'}</button></div>`}`;
 }
@@ -1050,7 +1363,7 @@ function renderTop(){
  const rows=type==='collections'?rankedCollections():rankedWorks(type);
  const visible=limit===0?rows:rows.slice(0,limit);
  const filters=`<div class="top-header"><div class="top-tabs" role="group" aria-label="Clasificación">${options.map(([id,label])=>`<button class="top-tab ${id===type?'active':''}" type="button" data-action="top-type" data-type="${id}" aria-pressed="${id===type}">${esc(label)}</button>`).join('')}</div><div class="top-limit" role="group" aria-label="Cantidad de puestos">${[[10,'Top 10'],[25,'Top 25'],[0,'Todas']].map(([n,label])=>`<button class="chip ${limit===n?'active':''}" type="button" data-action="top-size" data-size="${n}" aria-pressed="${limit===n}">${label}</button>`).join('')}</div></div>`;
- const intro=type==='collections'?'Sagas y trilogías compiten por su promedio exacto, después sus Vis y, si empatan, el número de películas puntuadas. Los universos funcionan como contenedores de sus sagas.':type==='tv'?'La nota general de cada serie determina su puesto; las notas de temporadas no cambian el orden.':'Cada película participa por su nota y Vis, incluso si también pertenece a una saga.';
+ const intro=type==='collections'?'Sagas y trilogías compiten por su promedio exacto, después sus Vis y, si empatan, el número de películas puntuadas. Los universos funcionan como contenedores de sus sagas.':type==='tv'?'Solo compiten las series con nota general elegida por ti. Los promedios automáticos quedan fuera del Top.':'Cada película participa por su nota y Vis, incluso si también pertenece a una saga.';
  const items=visible.map((item,i)=>{
   const isCol=type==='collections',obj=isCol?item.collection:item;
   const name=isCol?obj.name:obj.title;
@@ -1070,13 +1383,17 @@ function renderSettings(){return `<div class="settings-grid"><section class="pan
   ${rv221StoragePanel()}<section class="panel"><h3>Presentación y almacenamiento</h3><p class="muted small-text">Tu biblioteca es privada en este navegador y no se sincroniza automáticamente con otros dispositivos. Para cambiar de PC, exporta e importa tu copia.</p><div class="actions" style="margin-top:15px"><button class="btn outline" data-action="toggle-demo">${store.settings.demo?'Desactivar':'Activar'} vista de ejemplo</button><button class="btn danger" data-action="clear-library">Vaciar biblioteca</button></div><p class="small-text">La vista de ejemplo solo se muestra si no has agregado datos reales.</p></section></div>`}
 
 function renderModal(title,content,{size='',subtitle=''}={}){if(title!=='Personaje')rvRememberCharacterScroll();const layer=$('#modal-layer');const newlyOpened=layer.hidden;layer.hidden=false;UI.modalId=title;layer.innerHTML=`<div class="modal ${size} ${newlyOpened?'modal-opening':''}"><div class="modal-top"><div><h2>${esc(title)}</h2>${subtitle?`<p>${esc(subtitle)}</p>`:''}</div><button type="button" class="close" aria-label="Cerrar" data-action="close-modal">×</button></div><div class="modal-body">${content}</div></div>`;layer.scrollTop=0}
-function closeModal(){if(UI.rvCrop){rvCloseCharacterCrop();return}if(UI.modalId==='Gestionar imágenes'&&UI.rv224Manage){const id=UI.rv224Manage;UI.rv224Manage=null;renderCharacterProfile(id);return;}rvResetCharacterContext();UI.rvActorReturn=null;UI.coverCollectionId=null;UI.posterEditor=false;UI.posterDraft=null;UI.detail=null;UI.externalVisible=false;UI.externalData=null;UI.modalId=null;UI.characterId=null;UI.characterReturn=null;UI.characterPicker=null;UI.castData=null;UI.detailEdit=false;$('#modal-layer').hidden=true;$('#modal-layer').innerHTML=''}
+function closeModal(){
+ if(UI.modalId==='Reseñas'&&UI.detail){rv231Back();return}
+ if(['Nueva reseña','Editar reseña'].includes(UI.modalId)&&UI.detail){rv231Reviews();return}
+ UI.rv231Origin=null;UI.rv231Remote=null;
+ if(UI.rvCrop){rvCloseCharacterCrop();return}if(UI.modalId==='Gestionar imágenes'&&UI.rv224Manage){const id=UI.rv224Manage;UI.rv224Manage=null;renderCharacterProfile(id);return;}rvResetCharacterContext();UI.rvActorReturn=null;UI.coverCollectionId=null;UI.posterEditor=false;UI.posterDraft=null;UI.detail=null;UI.externalVisible=false;UI.externalData=null;UI.modalId=null;UI.characterId=null;UI.characterReturn=null;UI.characterPicker=null;UI.castData=null;UI.detailEdit=false;$('#modal-layer').hidden=true;$('#modal-layer').innerHTML=''}
 function detailMarkup(e){const saved=byId(e.id);const isSeen=!!e.watched;const list=store.collections.filter(c=>(!c.parentId||c.kind!=='universe')&&collectionAccepts(c,e.type));const belongs=c=>(c.slots||[]).some(s=>s.entryId===e.id);
- const seasonSource=e.type==='tv'?rv230Source(e):e,seasons=rv27SeasonRows(seasonSource);
- const seasonPanel=e.type==='tv'?`<div class="divider"></div><div class="section-head"><div><h3 style="margin:0">Temporadas</h3><p class="small-text">No modifican tu nota general.</p></div><div class="rv27-season-edit-tools">${rv27AverageMarkup(seasonSource)}<button class="btn small outline" data-action="add-season">+ Temporada</button></div></div>${seasons.length?seasons.map(row=>rv230EditSeason(seasonSource,row)).join(''):'<p class="muted small-text">Todavía no hay temporadas registradas; puedes añadirlas manualmente.</p>'}`:'';
+ const seasonSource=e.type==='tv'?rv230Source(e):e,series=rv231Series(seasonSource);
+ const seasonPanel=series?rv231Editor(series):'';
  const collections=list.length?`<div class="divider"></div><div class="section-head"><h3 style="margin:0">Colecciones</h3></div><div class="calendar-row">${list.map(c=>`<label class="switch-row"><input type="checkbox" data-action="membership" data-collection="${esc(c.id)}" ${belongs(c)?'checked':''}> ${esc(c.name)}</label>`).join('')}</div>`:'';
- return `<div class="detail-hero"><div class="detail-poster">${poster(e)}</div><div class="detail-main"><div class="eyebrow">${kindText(e.type)}${e.tmdbId?' · TMDB':' · Ficha manual'}</div><h3>${esc(e.title)}</h3><div class="meta">${e.year?`<span class="pill muted">${esc(e.year)}</span>`:''}${e.runtime?`<span class="pill muted">${Number(e.runtime)} min</span>`:''}${e.genres?.slice(0,3).map(g=>`<span class="pill muted">${esc(g)}</span>`).join('')||''}${e.pending&&!e.watched?'<span class="pill">Pendiente</span>':isSeen?'<span class="pill green">Vista</span>':'<span class="pill muted">Sin ver</span>'}</div><p>${esc(e.overview||'Sin sinopsis disponible. Puedes añadir una descripción a una ficha manual.')}</p><div class="actions">${isSeen&&saved?'<button class="btn outline" data-action="return-detail">Volver a ficha</button>':''}${!isSeen?`<button class="btn primary" data-action="mark-seen">${svg('check',16)} Marcar vista</button>`:''}${!isSeen&&!e.pending?`<button class="btn outline" data-action="add-pending">${svg('clock',16)} Añadir a pendientes</button>`:''}${e.pending&&!isSeen?`<button class="btn ghost" data-action="remove-pending">Quitar de pendientes</button>`:''}</div></div></div>
- ${validImg(e.poster)?`<div class="poster-adjust-bar"><button class="btn small outline" type="button" data-action="toggle-poster">${svg('edit',15)} ${UI.posterEditor?'Ocultar ajustes de portada':'Ajustar portada'}</button><span class="small-text">Puedes mostrarla completa o mover su encuadre.</span></div>${UI.posterEditor?posterEditorMarkup(e):''}`:''}<div class="details-fields"><div class="rating-row"><div class="field"><label for="rate-entry">${e.firstImpression?'Nota de primera impresión':'Tu nota general'}</label><select id="rate-entry" class="form-control" data-action="rate-entry">${ratingOptions(e.rating)}</select>${rv225ImpressionEditor(e)}</div><div><div class="form-label">Vis · Prioridad entre notas iguales</div><div class="badges-picker">${Array.from({length:5},(_,i)=>`<button class="vis-button ${i<(e.badges||0)?'on':''}" data-action="entry-badge" data-n="${i+1}" aria-label="${i+1} Vis" title="${i+1} Vis" ${!isSeen&&!hasScore(e)&&rv27SeasonAverage(e)===null?'disabled':''}>${visIcon}</button>`).join('')}<span class="small-text" style="margin-left:12px">${e.badges||0} / 5</span></div></div></div><p class="small-text">Al elegir una nota, se guarda automáticamente y la obra pasa a tu biblioteca de vistas. Puedes cambiarla después. Los Vis no alteran la nota.</p>
+ return `<div class="detail-hero"><div class="detail-poster">${poster(e)}</div><div class="detail-main"><div class="eyebrow">${kindText(e.type)}${e.tmdbId?' · TMDB':' · Ficha manual'}</div><h3>${esc(e.title)}</h3><div class="meta">${e.year?`<span class="pill muted">${esc(e.year)}</span>`:''}${e.runtime?`<span class="pill muted">${Number(e.runtime)} min</span>`:''}${e.genres?.slice(0,3).map(g=>`<span class="pill muted">${esc(g)}</span>`).join('')||''}${e.pending&&!e.watched?'<span class="pill">Pendiente</span>':isSeen?'<span class="pill green">Vista</span>':'<span class="pill muted">Sin ver</span>'}</div><p>${esc(e.overview||'Sin sinopsis disponible. Puedes añadir una descripción a una ficha manual.')}</p><div class="actions">${saved&&rv231Library(e)?'<button class="btn outline" data-action="return-detail">Volver a ficha</button>':''}${!isSeen?`<button class="btn primary" data-action="mark-seen">${svg('check',16)} Marcar vista</button>`:''}${!isSeen&&!e.pending?`<button class="btn outline" data-action="add-pending">${svg('clock',16)} Añadir a pendientes</button>`:''}${e.pending&&!isSeen?`<button class="btn ghost" data-action="remove-pending">Quitar de pendientes</button>`:''}</div></div></div>
+ ${validImg(e.poster)?`<div class="poster-adjust-bar"><button class="btn small outline" type="button" data-action="toggle-poster">${svg('edit',15)} ${UI.posterEditor?'Ocultar ajustes de portada':'Ajustar portada'}</button><span class="small-text">Puedes mostrarla completa o mover su encuadre.</span></div>${UI.posterEditor?posterEditorMarkup(e):''}`:''}<div class="details-fields"><div class="rating-row"><div class="field"><label for="rate-entry">${e.firstImpression?'Nota de primera impresión':'Tu nota general'}</label><select id="rate-entry" class="form-control" data-action="rate-entry">${series?rv231Options(scoreValue(e),series.average):ratingOptions(e.rating)}</select>${series?rv231Reference(series.average,'Promedio de temporadas'):''}${rv225ImpressionEditor(e)}</div><div><div class="form-label">Vis · Prioridad entre notas iguales</div><div class="badges-picker">${Array.from({length:5},(_,i)=>`<button class="vis-button ${i<(e.badges||0)?'on':''}" data-action="entry-badge" data-n="${i+1}" aria-label="${i+1} Vis" title="${i+1} Vis" ${!isSeen&&!hasScore(e)&&rv27SeasonAverage(e)===null?'disabled':''}>${visIcon}</button>`).join('')}<span class="small-text" style="margin-left:12px">${e.badges||0} / 5</span></div></div></div><p class="small-text">${series?'Tu nota general tiene prioridad. Si la quitas, se muestra el promedio de las temporadas con nota.':'Al elegir una nota, se guarda automáticamente y la obra pasa a tu biblioteca de vistas. Puedes cambiarla después. Los Vis no alteran la nota.'}</p>
  <div class="divider"></div><div class="two-fields"><div><div class="form-label">Reproducciones desde que usas RViw</div><div class="actions" style="margin-top:8px"><strong style="font-size:23px">${Number(e.watchCount)||0}</strong><button class="btn rv210-viewing-btn" data-action="add-viewing">${svg('eye',19)} Acabo de verla</button>${e.watchCount>0?'<button class="btn small ghost" data-action="remove-viewing" title="Deshacer la última reproducción">− Corregir</button>':''}</div><p class="small-text">No reconstruye veces anteriores ni cambia tu puntuación.</p></div><div><div class="form-label">Notas de otras páginas</div><button class="btn small outline" style="margin-top:8px" data-action="external-ratings">${UI.externalVisible?'Ocultar':'Mostrar'} notas externas</button><p class="small-text">Ocultas para que no influyan en tu opinión.</p></div></div>
  ${UI.externalVisible?renderExternalMarkup():''}${seasonPanel}${collections}
  ${saved?`<div class="divider"></div><div class="actions"><button class="btn outline" data-action="edit-manual" ${saved.tmdbId?'disabled title="Solo fichas manuales"':''}>${svg('edit',16)} Editar ficha manual</button><button class="btn danger" data-action="delete-entry">Eliminar ficha</button></div>`:''}</div>`}
@@ -1091,12 +1408,14 @@ function refreshPosterPreview(){
  ['zoom','x','y'].forEach(key=>{const el=$(`#pv-${key}-value`);if(el)el.textContent=`${v[key]}%`});
 }
 function ratingOptions(rating){return `<option value="" ${rating===null||rating===undefined?'selected':''}>Sin puntuar</option>`+Array.from({length:21},(_,i)=>{const n=i/2;return `<option value="${n}" ${Number(rating)===n&&rating!==null&&rating!==undefined?'selected':''}>${decimal(n)}</option>`}).join('')}
-function renderDetailModal(){if(!UI.detail)return;const e=byId(UI.detail.id)||UI.detail;UI.detail=e;if(!e.watched||!byId(e.id))UI.detailEdit=true;const container=$('.modal',$('#modal-layer'));const previousTitle=UI.modalId;const scroll=container?.scrollTop||0;const view=!!byId(e.id)&&!!e.watched&&!UI.detailEdit;renderModal(view?'Ficha':'Valorar / Editar',view?detailReadMarkup(e):detailMarkup(e),{size:view?'rv1-full rv212-personal-modal':'wide'});const next=$('.modal',$('#modal-layer'));if(next)next.scrollTop=previousTitle===(view?'Ficha':'Valorar / Editar')?scroll:0}
+function renderDetailModal(){if(!UI.detail)return;const e=byId(UI.detail.id)||UI.detail;UI.detail=e;if(!rv231Library(e)||!byId(e.id))UI.detailEdit=true;const container=$('.modal',$('#modal-layer'));const previousTitle=UI.modalId;const scroll=container?.scrollTop||0;const view=!!byId(e.id)&&rv231Library(e)&&!UI.detailEdit;renderModal(view?'Ficha':'Valorar / Editar',view?detailReadMarkup(e):detailMarkup(e),{size:view?'rv1-full rv212-personal-modal':'wide'});const next=$('.modal',$('#modal-layer'));if(next)next.scrollTop=previousTitle===(view?'Ficha':'Valorar / Editar')?scroll:0}
 async function openEntry(id){let e=byId(id);
  if(!e){const found=UI.results.find(x=>`${x.type}:${x.tmdbId}`===id);if(!found){toast('No se encontró esa ficha.');return}e=found;
    if(store.settings.tmdbToken){try{const full=await tmdb(`${e.type}/${e.tmdbId}`);e=adaptTmdb(full,e.type)}catch(err){toast('Se mostró la información disponible; no se pudo ampliar la ficha.')}}
  }
  if(UI.pendingLink){const link=UI.pendingLink;e=ensureEntry(e);attachTarget(e);autoLinkStubs(e);await saveStore();returnToLinkedCollection(link)}
+ UI.rv231Remote=e.type==='tv'&&!e.id&&e.tmdbId&&rv230Entry(e)?e:null;
+ if(UI.rv231Remote)e=rv230Entry(e);
  UI.detail=e;UI.detailEdit=false;UI.posterEditor=false;UI.posterDraft=null;UI.externalVisible=false;UI.externalData=null;renderDetailModal();
 }
 function renderExternalMarkup(){if(!UI.externalData)return `<div class="external-box small-text">Consulta las puntuaciones externas solamente cuando pulses el botón.</div>`;
@@ -1113,7 +1432,7 @@ async function loadExternal(){const e=UI.detail;if(!e)return;
  if(!UI.detail||UI.detail.id!==e.id||!UI.externalVisible)return;UI.externalData={tmdb:tm,omdb:om,error};renderDetailModal();
 }
 function manualForm(entry=null){const e=entry||{title:'',year:'',type:'movie',overview:'',rating:null,badges:0,pending:false,watched:false,poster:''};UI.pendingImage=e.poster||'';
- renderModal(entry?'Editar ficha manual':'Crear ficha manual',`<form id="manual-form" class="field" data-entry="${esc(entry?.id||'')}"><div class="two-fields"><div class="field"><label for="m-title">Título *</label><input id="m-title" name="title" required maxlength="300" value="${esc(e.title)}" placeholder="Título de la película o serie"></div><div class="field"><label for="m-type">Tipo</label><select id="m-type" name="type"><option value="movie" ${e.type==='movie'?'selected':''}>Película</option><option value="tv" ${e.type==='tv'?'selected':''}>Serie</option></select></div></div><div class="field"><label for="m-year">Año (opcional)</label><input id="m-year" name="year" type="number" min="1888" max="2200" value="${esc(e.year)}" placeholder="2026"></div><div class="field"><label for="m-overview">Sinopsis o descripción (opcional)</label><textarea id="m-overview" name="overview" rows="3">${esc(e.overview)}</textarea></div><div class="field"><label>Portada personalizada</label><div class="actions"><div id="manual-cover-preview" class="preview-poster" style="background:#353347;display:grid;place-items:center;overflow:hidden">${validImg(UI.pendingImage)?`<img src="${esc(UI.pendingImage)}" alt="Portada escogida" style="width:100%;height:100%;object-fit:cover">`:svg('film',30)}</div><button class="btn outline" type="button" data-action="pick-image" data-target="manual">${svg('upload',17)} Elegir imagen</button></div></div><div class="two-fields"><div class="field"><label for="m-rating">Puntuación (opcional)</label><select name="rating" id="m-rating">${ratingOptions(e.rating)}</select></div><div class="field"><label for="m-status">Si no hay puntuación</label><select name="status" id="m-status"><option value="pending" ${e.pending||!entry?'selected':''}>Añadir a pendientes</option><option value="watched" ${e.watched&&!hasScore(e)?'selected':''}>Marcar vista</option><option value="none" ${!e.pending&&!e.watched&&!!entry?'selected':''}>Solo guardar la ficha</option></select></div></div><p class="small-text">Asignar una nota la marcará automáticamente como vista. La portada se guarda localmente.</p><div class="actions"><button class="btn primary" type="submit">${svg('check',17)} ${entry?'Guardar cambios':'Crear ficha'}</button><button class="btn ghost" type="button" data-action="close-modal">Cancelar</button></div></form>`,{size:'narrow'});
+ renderModal(entry?'Editar ficha manual':'Crear ficha manual',`<form id="manual-form" class="field" data-entry="${esc(entry?.id||'')}"><div class="two-fields"><div class="field"><label for="m-title">Título *</label><input id="m-title" name="title" required maxlength="300" value="${esc(e.title)}" placeholder="Título de la película o serie"></div><div class="field"><label for="m-type">Tipo</label><select id="m-type" name="type"><option value="movie" ${e.type==='movie'?'selected':''}>Película</option><option value="tv" ${e.type==='tv'?'selected':''}>Serie</option></select></div></div><div class="field"><label for="m-year">Año (opcional)</label><input id="m-year" name="year" type="number" min="1888" max="2200" value="${esc(e.year)}" placeholder="2026"></div><div class="field"><label for="m-overview">Sinopsis o descripción (opcional)</label><textarea id="m-overview" name="overview" rows="3">${esc(e.overview)}</textarea></div><div class="field"><label>Portada personalizada</label><div class="actions"><div id="manual-cover-preview" class="preview-poster" style="background:#353347;display:grid;place-items:center;overflow:hidden">${validImg(UI.pendingImage)?`<img src="${esc(UI.pendingImage)}" alt="Portada escogida" style="width:100%;height:100%;object-fit:cover">`:svg('film',30)}</div><button class="btn outline" type="button" data-action="pick-image" data-target="manual">${svg('upload',17)} Elegir imagen</button></div></div><div class="two-fields"><div class="field"><label for="m-rating">Puntuación (opcional)</label><select name="rating" id="m-rating">${e.type==='tv'?rv231Options(scoreValue(e),rv27SeasonAverage(e),false):ratingOptions(e.rating)}</select></div><div class="field"><label for="m-status">Si no hay puntuación</label><select name="status" id="m-status"><option value="pending" ${e.pending||!entry?'selected':''}>Añadir a pendientes</option><option value="watched" ${e.watched&&!hasScore(e)?'selected':''}>Marcar vista</option><option value="none" ${!e.pending&&!e.watched&&!!entry?'selected':''}>Solo guardar la ficha</option></select></div></div><p class="small-text">Asignar una nota la marcará automáticamente como vista. La portada se guarda localmente.</p><div class="actions"><button class="btn primary" type="submit">${svg('check',17)} ${entry?'Guardar cambios':'Crear ficha'}</button><button class="btn ghost" type="button" data-action="close-modal">Cancelar</button></div></form>`,{size:'narrow'});
 }
 function refreshCollectionCoverPreview(form=$('#collection-form')){
  if(!form)return;
@@ -1186,9 +1505,11 @@ async function handleSubmit(ev){const form=ev.target;if(!form?.id)return;ev.prev
     if(!initial&&rating!==null&&(!Number.isInteger(rating*2)||rating<0||rating>10)){toast('La nota debe estar entre 0 y 10 en pasos de 0,5.');return}
     if(!initial&&!text&&rating===null&&vis===0){toast('Escribe algo o asigna una nota o Vis a la reseña.');return}
     const now=ISO();
-    if(previous)Object.assign(previous,{date,text,rating,badges:vis,updatedAt:now});
-    else{e.reviews=e.reviews||[];e.reviews.push({id:uuid(),kind:initial?'initial':'later',date,text,rating,badges:vis,createdAt:now,updatedAt:now})}
-    e.updatedAt=now;store.settings.demo=false;await saveStore();render();renderDetailModal();toast('Reseña guardada sin cambiar la valoración oficial.');return;
+    const reviews=[...(e.reviews||[])];
+    const next={date,text,rating,badges:vis,updatedAt:now};
+    if(previous)reviews[reviews.indexOf(previous)]={...previous,...next};
+    else reviews.push({id:uuid(),kind:initial?'initial':'later',createdAt:now,...next});
+    if(await rv231StoreReviews(e,reviews))toast('Reseña guardada.');return;
   }
   if(form.id==='custom-quality-form'){
     const actor=form.dataset.actor==='true',c=actor?rv218ActorOwner(form.dataset.character):characterById(form.dataset.character);if(!c)return;const work=actor?null:form.dataset.work||null;if(!actor&&work!==(UI.rvCharacterWork||null))return;
@@ -1264,7 +1585,7 @@ async function handleSubmit(ev){const form=ev.target;if(!form?.id)return;ev.prev
   }
   if(form.id==='season-form'){
     const e=ensureAndLink();const n=Number(data.season);if(!Number.isInteger(n)||n<=0||n>300){toast('La temporada debe estar entre 1 y 300.');return}
-    if(!Array.isArray(e.seasons))e.seasons=[];if(!e.seasons.some(s=>Number(s.number)===n))e.seasons.push({number:n,name:`Temporada ${n}`});e.seasons.sort((a,b)=>a.number-b.number);
+    if(!Array.isArray(e.seasons))e.seasons=[];if(!e.seasons.some(s=>Number(s?.number??s?.season_number)===n))e.seasons.push({number:n,name:`Temporada ${n}`});e.seasons.sort((a,b)=>Number(a?.number??a?.season_number)-Number(b?.number??b?.season_number));
     UI.detail=e;UI.detailEdit=true;await saveAndRender('Temporada añadida.');return;
   }
  }catch(err){console.error(err);toast('No se pudieron guardar los cambios: '+err.message)}
@@ -1371,10 +1692,11 @@ async function handleClick(ev){if(Date.now()<badgeOrderSuppressUntil&&ev.target.
   if(a.startsWith('impression-')){await rv225ImpressionAction(a,button);return;}
   if(a==='add-review'&&UI.detail){const e=byId(UI.detail.id);if(!e)return;renderModal('Nueva reseña',reviewForm(e),{size:'wide'});return}
   if(a==='edit-review'&&UI.detail){const e=byId(UI.detail.id),r=(e?.reviews||[]).find(r=>r.id===id);if(!r)return;renderModal('Editar reseña',reviewForm(e,r),{size:'wide'});return}
-  if(a==='review-back'){renderDetailModal();return}
+  if(a==='show-reviews'||a==='review-back'){rv231Reviews();return}
+  if(a==='reviews-exit'){rv231Back();return}
   if(a==='delete-review'&&UI.detail){
     const e=byId(UI.detail.id),r=(e?.reviews||[]).find(r=>r.id===id);if(!r||!confirm('¿Eliminar esta reseña? La película, su nota oficial y las demás reseñas se conservarán.'))return;
-    e.reviews=e.reviews.filter(x=>x.id!==id);e.updatedAt=ISO();await saveStore();render();renderDetailModal();toast('Reseña eliminada.');return;
+    if(await rv231StoreReviews(e,e.reviews.filter(x=>x.id!==id)))toast('Reseña eliminada.');return;
   }
   if(a==='new-custom-quality'||a==='edit-custom-quality'){
     const actor=button.dataset.actor==='true',c=actor?rv218ActorOwner(UI.rvActorId):characterById(UI.characterId);if(!c)return;
@@ -1574,7 +1896,9 @@ async function handleClick(ev){if(Date.now()<badgeOrderSuppressUntil&&ev.target.
     const e=ensureAndLink();if(e.watchCount>0){const before={watchCount:e.watchCount,viewings:e.viewings};const dates=rv210ViewingDates(e);rv210CorrectViewing(e,-1,dates.length&&rv210ViewingCount(e)===dates.length?dates.length-1:null);try{await saveAndRender('Se corrigió el contador.')}catch(err){Object.assign(e,before);throw err}}return;
   }
   if(a==='external-ratings'){await loadExternal();return}
-  if(a==='episodes'){rv230Open(Number(button.dataset.season));return}
+  if(a==='episodes'){rv230Open(Number(button.dataset.season),Number(button.dataset.episodeTarget)||0);return}
+  if(a==='grid-page'){rv231MoveGrid(Number(button.dataset.index));return}
+  if(a.startsWith('season-')&&a!=='season-rate'){await rv231SeasonAction(a,button);return}
   if(a==='add-season'){
     renderModal('Añadir temporada',`<form class="field" id="season-form"><label>Número de temporada</label><input name="season" type="number" min="1" max="300" required placeholder="1"><button class="btn primary" type="submit">Añadir</button></form>`,{size:'narrow'});return;
   }
@@ -1635,9 +1959,7 @@ async function handleChange(ev){const t=ev.target;
   if(t.dataset.action==='rate-entry'){
     UI.detailEdit=true;const e=ensureAndLink();setRating(e,t.value);await saveAndRender(t.value===''?'Puntuación eliminada.':'Puntuación guardada.');return;
   }
-  if(t.dataset.action==='season-rate'){
-    const e=ensureAndLink();if(!e.seasonRatings)e.seasonRatings={};if(t.value==='')delete e.seasonRatings[t.dataset.season];else e.seasonRatings[t.dataset.season]=Number(t.value);e.updatedAt=ISO();await saveAndRender('Nota de temporada guardada.');return;
-  }
+  if(t.dataset.action==='season-rate'){await rv231SeasonAction('season-rate',t);return}
   if(t.dataset.action==='membership'){
     const e=ensureAndLink(),c=collectionById(t.dataset.collection);if(!c)return;
     if(t.checked){if(!addSlot(c,e)){t.checked=false;return}}else c.slots=c.slots.filter(s=>s.entryId!==e.id);
@@ -2136,7 +2458,7 @@ function rv225ImpressionHistory(e){
 function rv225ImpressionEditor(e){
  const prior=rv225StoredRating(e.firstImpressionRating);
  if(prior!==null)return `<div class="rv225-editor-history">${rv225ImpressionHistory(e)}<span class="rv225-consolidated">${svg('check',14)} Valoración consolidada</span></div>`;
- if(e.firstImpression&&hasScore(e))return `<div class="rv225-impression-controls"><button type="button" class="btn rv225-impression-button active" data-action="impression-open" aria-expanded="false">${rv225ImpressionGlyph()}<span>Consolidar valoración</span>${svg('arrow',16)}</button><div class="rv225-active-line"><span>Primera impresión activa</span><button type="button" class="btn small ghost" data-action="impression-unmark">Quitar marca</button></div><div class="rv225-consolidation" hidden><div class="rv225-consolidation-original"><span>Primera impresión</span><strong class="score-tone-${scoreTone(e.rating)}" style="color:var(--score-color)">${fmtScore(e)}</strong></div><label for="rv225-second-score">Nota consolidada</label><select class="form-control" id="rv225-second-score">${ratingOptions(e.rating)}</select><div class="actions"><button type="button" class="btn primary" data-action="impression-confirm">${svg('check',16)} Consolidar</button><button type="button" class="btn ghost" data-action="impression-cancel">Cancelar</button></div></div></div>`;
+ if(e.firstImpression&&hasScore(e))return `<div class="rv225-impression-controls"><button type="button" class="btn rv225-impression-button active" data-action="impression-open" aria-expanded="false">${rv225ImpressionGlyph()}<span>Consolidar valoración</span>${svg('arrow',16)}</button><div class="rv225-active-line"><span>Primera impresión activa</span><button type="button" class="btn small ghost" data-action="impression-unmark">Quitar marca</button></div><div class="rv225-consolidation" hidden><div class="rv225-consolidation-original"><span>Primera impresión</span><strong class="score-tone-${scoreTone(e.rating)}" style="color:var(--score-color)">${fmtScore(e)}</strong></div><label for="rv225-second-score">Nota consolidada</label><select class="form-control" id="rv225-second-score">${e.type==='tv'?rv231Options(e.rating,rv27SeasonAverage(e),false):ratingOptions(e.rating)}</select><div class="actions"><button type="button" class="btn primary" data-action="impression-confirm">${svg('check',16)} Consolidar</button><button type="button" class="btn ghost" data-action="impression-cancel">Cancelar</button></div></div></div>`;
  return `<button type="button" class="btn rv225-impression-button" data-action="impression-mark" ${hasScore(e)?'':'disabled'}>${rv225ImpressionGlyph()}<span>Primera impresión</span></button>`;
 }
 async function rv225ImpressionAction(action,button){

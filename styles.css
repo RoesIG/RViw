@@ -2204,3 +2204,11 @@ body:has(.rv223-overlay) .toast{z-index:10001}
  .rv231-reviews .review-entry-heading{flex-wrap:wrap}
 }
 
+
+/* Las dos etiquetas de una nota automática pueden compartir la fila. */
+.rv231-single .rv231-row-grade{flex-wrap:wrap;max-width:100%;row-gap:3px}
+.rv231-series-line:has(.rv231-token + .rv231-token){flex-wrap:wrap}
+@media(max-width:650px){
+ .rv231-series-line .rv231-token+.rv231-token{margin-top:0}
+ .rv231-row-grade .rv231-token{min-width:0;max-width:100%;padding-inline:3px}
+}

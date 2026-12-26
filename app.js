@@ -190,7 +190,7 @@ function createEntry(details){
 function ensureEntry(details){return byId(details.id)||createEntry(details)}
 async function saveAndRender(message='',modal=true){await saveStore();render();if(modal&&UI.detail)renderDetailModal();if(message)toast(message)}
 function markSeen(entry){if(!entry.watched){entry.watched=true;entry.watchedAt=ISO()}entry.pending=false;entry.updatedAt=ISO();store.settings.demo=false}
-function setRating(entry,rating){entry.rating=rating===''?null:Number(rating);if(entry.rating!==null){markSeen(entry)}else {entry.firstImpression=false;entry.updatedAt=ISO()}}
+function setRating(entry,rating){entry.rating=rating===''?null:Number(rating);if(entry.rating!==null){markSeen(entry)}else {if(rv231Auto(entry)===null)rv231ClearMark(entry);entry.updatedAt=ISO()}}
 function addPending(entry){entry.pending=true;entry.watched=false;entry.updatedAt=ISO();store.settings.demo=false}
 function adaptTmdb(x,type){const k=type||x.media_type||'movie';return {type:k==='tv'?'tv':'movie',tmdbId:x.id,title:x.title||x.name||'Sin título',originalTitle:x.original_title||x.original_name||'',year:(x.release_date||x.first_air_date||'').slice(0,4),releaseDate:x.release_date||x.first_air_date||'',poster:imgPath(x.poster_path),backdrop:imgPath(x.backdrop_path,'w780'),overview:x.overview||'',genres:(x.genres||[]).map(g=>g.name),runtime:x.runtime||(x.episode_run_time||[])[0]||null,seasons:(x.seasons||[]).filter(s=>s.season_number>0).map(s=>({number:s.season_number,name:s.name||`Temporada ${s.season_number}`,episodes:s.episode_count}))};}
 async function tmdb(path,params={}){
@@ -214,11 +214,13 @@ function normalizeImported(raw){
   if(!raw||Number(raw.version)>3||!Array.isArray(raw.entries)||!Array.isArray(raw.collections))throw new Error('El archivo no contiene una biblioteca RViw válida.');
   if(raw.entries.length>25000||raw.collections.length>5000)throw new Error('El archivo supera el límite admitido.');
   const entries=raw.entries.filter(e=>e&&typeof e.title==='string'&&['tv','movie'].includes(e.type)).map(e=>({
-    id:String(e.id||uuid()),tmdbId:Number.isInteger(Number(e.tmdbId))&&e.tmdbId?Number(e.tmdbId):null,type:e.type,title:e.title.slice(0,300),originalTitle:String(e.originalTitle||'').slice(0,300),year:String(e.year||'').slice(0,12),releaseDate:String(e.releaseDate||''),poster:validImg(e.poster)?e.poster:'',backdrop:validImg(e.backdrop)?e.backdrop:'',overview:String(e.overview||'').slice(0,20000),genres:Array.isArray(e.genres)?e.genres.map(String).slice(0,25):[],runtime:Number(e.runtime)||null,seasons:Array.isArray(e.seasons)?e.seasons.slice(0,300):[],seasonRatings:e.seasonRatings&&typeof e.seasonRatings==='object'?e.seasonRatings:{},rating:Number.isFinite(Number(e.rating))&&e.rating!==null&&e.rating!==''&&Number(e.rating)>=0&&Number(e.rating)<=10?Number(e.rating):null,firstImpression:e.firstImpression===true,firstImpressionRating:rv225StoredRating(e.firstImpressionRating),badges:Math.max(0,Math.min(5,Number(e.badges)||0)),posterView:posterView(e),posterCustomized:e.posterCustomized===true,watched:!!e.watched,pending:!!e.pending,watchedAt:e.watchedAt||null,watchCount:Math.max(0,Math.floor(Number(e.watchCount)||0)),viewings:Array.isArray(e.viewings)?e.viewings.filter(x=>typeof x==='string').slice(0,30000):[],reviews:cleanReviews(e.reviews),createdAt:e.createdAt||ISO(),updatedAt:e.updatedAt||ISO(),meritFixed:cleanMeritFixed(e.meritFixed),meritCustom:cleanMeritCustom(e.meritCustom),meritOrder:Array.isArray(e.meritOrder)?e.meritOrder.map(String).slice(0,10):[],featuredCharacters:Array.isArray(e.featuredCharacters)?e.featuredCharacters.map(String):[],featuredExtra:rv226Extra(e.featuredExtra)}));
+    id:String(e.id||uuid()),tmdbId:Number.isInteger(Number(e.tmdbId))&&e.tmdbId?Number(e.tmdbId):null,type:e.type,title:e.title.slice(0,300),originalTitle:String(e.originalTitle||'').slice(0,300),year:String(e.year||'').slice(0,12),releaseDate:String(e.releaseDate||''),poster:validImg(e.poster)?e.poster:'',backdrop:validImg(e.backdrop)?e.backdrop:'',overview:String(e.overview||'').slice(0,20000),genres:Array.isArray(e.genres)?e.genres.map(String).slice(0,25):[],runtime:Number(e.runtime)||null,seasons:Array.isArray(e.seasons)?e.seasons.slice(0,300):[],seasonRatings:e.seasonRatings&&typeof e.seasonRatings==='object'?e.seasonRatings:{},rating:Number.isFinite(Number(e.rating))&&e.rating!==null&&e.rating!==''&&Number(e.rating)>=0&&Number(e.rating)<=10?Number(e.rating):null,firstImpression:e.firstImpression===true,...(e.type==='tv'&&e.firstImpression&&rv225StoredRating(e.firstImpressionAtMark)!==null?{firstImpressionAtMark:rv225StoredRating(e.firstImpressionAtMark)}:{}),firstImpressionRating:rv225StoredRating(e.firstImpressionRating),badges:Math.max(0,Math.min(5,Number(e.badges)||0)),posterView:posterView(e),posterCustomized:e.posterCustomized===true,watched:!!e.watched,pending:!!e.pending,watchedAt:e.watchedAt||null,watchCount:Math.max(0,Math.floor(Number(e.watchCount)||0)),viewings:Array.isArray(e.viewings)?e.viewings.filter(x=>typeof x==='string').slice(0,30000):[],reviews:cleanReviews(e.reviews),createdAt:e.createdAt||ISO(),updatedAt:e.updatedAt||ISO(),meritFixed:cleanMeritFixed(e.meritFixed),meritCustom:cleanMeritCustom(e.meritCustom),meritOrder:Array.isArray(e.meritOrder)?e.meritOrder.map(String).slice(0,10):[],featuredCharacters:Array.isArray(e.featuredCharacters)?e.featuredCharacters.map(String):[],featuredExtra:rv226Extra(e.featuredExtra)}));
   const ids=new Set(entries.map(e=>e.id));
   const collections=raw.collections.filter(c=>c&&typeof c.name==='string').map(c=>({id:String(c.id||uuid()),name:c.name.slice(0,300),kind:['saga','trilogy','universe','custom'].includes(c.kind)?c.kind:'custom',mediaType:['movie','tv','mixed'].includes(c.mediaType)?c.mediaType:null,parentId:c.parentId?String(c.parentId):null,badges:Math.max(0,Math.min(5,Number(c.badges)||0)),description:String(c.description||'').slice(0,5000),cover:validImg(c.cover)?c.cover:'',coverView:collectionCoverView(c),featuredCharacters:Array.isArray(c.featuredCharacters)?c.featuredCharacters.map(String):[],slots:Array.isArray(c.slots)?c.slots.slice(0,1000).map(s=>({id:String(s.id||uuid()),entryId:s.type!=='separator'&&ids.has(s.entryId)?s.entryId:null,title:String(s.title||'').slice(0,300),type:s.type==='separator'?'separator':s.type==='tv'?'tv':'movie',note:String(s.note||'').slice(0,300),...(s.type==='separator'?{includeInAverage:s.includeInAverage!==false}:{})})):[]}));
   const colIds=new Set(collections.map(c=>c.id));collections.forEach(c=>{if(!colIds.has(c.parentId)||c.id===c.parentId)c.parentId=null});
-  entries.forEach(e=>{if(hasScore(e))e.watched=true;else e.firstImpression=false;if(e.firstImpressionRating!==null)e.firstImpression=false;if(e.watched)e.pending=false});
+  entries.forEach(e=>{if(hasScore(e))e.watched=true;
+    if(e.firstImpressionRating!==null||(e.firstImpression&&rv231ImpressionScore(e)===null))rv231ClearMark(e);
+    if(e.watched)e.pending=false});
   const rawChars=Array.isArray(raw.characters)?raw.characters:[];
   const characters=rawChars.slice(0,25000).filter(c=>c&&typeof c.name==='string').map(c=>({
     id:String(c.id||uuid()),name:String(c.name).slice(0,180),actorName:String(c.actorName||'').slice(0,180),actorId:Number(c.actorId)||null,
@@ -555,7 +557,8 @@ function rv231Series(e){
    const average=rv231Mean(scores),manual=row.rating,initial=rv225StoredRating(source.firstImpressionRating);
    return {...row,...chapters,average,count:scores.length,last:rv230Last(chapters.notes),
      effective:manual??average,derived:manual===null&&average!==null,
-     firstImpression:manual!==null&&source.firstImpression===true&&initial===null,initial,
+     firstImpression:(manual??average)!==null&&source.firstImpression===true&&initial===null,initial,
+     firstImpressionAtMark:rv225StoredRating(source.firstImpressionAtMark),
      review:typeof source.review==='string'?source.review.slice(0,20000):'',
      badges:Math.min(5,Math.max(0,Math.trunc(Number(source.badges)||0)))};
  });
@@ -566,12 +569,38 @@ function rv231Series(e){
 function rv231HasSeriesScore(e){return e?.type==='tv'&&rv231Series(e).effective!==null}
 function rv231Library(e){return !!e.watched||rv231HasSeriesScore(e)}
 function rv231Auto(e){return e?.type==='tv'&&!hasScore(e)?rv231Series(e).average:null}
+// 2.31.1 · Una marca puede acompañar al promedio sin fijarlo como nota manual.
+function rv231ImpressionScore(e){
+ return scoreValue(e)??rv231Rounded(e?.derived?e.effective:rv231Auto(e));
+}
+function rv231FirstValue(e){
+ return rv225StoredRating(e.firstImpressionAtMark)??rv231ImpressionScore(e);
+}
+function rv231ClearMark(e){
+ e.firstImpression=false;
+ delete e.firstImpressionAtMark;
+}
+function rv231ImpressionState(e){
+ const {firstImpression,firstImpressionAtMark}=e;
+ return ()=>{e.firstImpression=firstImpression;
+   if(firstImpressionAtMark===undefined)delete e.firstImpressionAtMark;else e.firstImpressionAtMark=firstImpressionAtMark;
+ };
+}
+function rv231DropEmptyMarks(e,season){
+ if(!e.firstImpression&&!season.firstImpression)return;
+ const series=rv231Series(e);
+ if(e.firstImpression&&series.effective===null)rv231ClearMark(e);
+ if(season.firstImpression){
+   const n=Number(season.number??season.season_number);
+   if(series.seasons.find(r=>r.number===n)?.effective==null)rv231ClearMark(season);
+ }
+}
 function rv231Token(label='Promedio'){
  return `<span class="rv231-token">${label}</span>`;
 }
 function rv231Score(e,series){
  const value=series.derived?rv231Rounded(series.effective):series.effective;
- const tag=series.derived?rv231Token():e.firstImpression&&hasScore(e)?rv231Token(rv225ImpressionGlyph()+'Primera impresión'):'';
+ const tag=(series.derived?rv231Token():'')+(e.firstImpression&&value!==null?rv231Token(rv225ImpressionGlyph()+'Primera impresión'):'');
  return `<div class="rv1-score-line rv27-series-score rv231-series-line">
   <span class="rv27-general-wrap"><span class="rv27-score-label">General</span><span class="rv1-score-wrap">
    ${e.rating===10?'<span class="rv1-score-star" aria-label="Nota perfecta">★</span>':''}
@@ -581,7 +610,7 @@ function rv231Score(e,series){
  </div>`;
 }
 function rv231Small(e,auto){
- return auto===null?smallScore(e):`<span class="rv231-auto-score"><span class="media-score-number score-tone-${scoreTone(rv231Rounded(auto))}"><span>${rv231Short(auto)}</span></span>${rv231Token()}</span>`;
+ return auto===null?smallScore(e):`<span class="rv231-auto-score"><span class="media-score-number score-tone-${scoreTone(rv231Rounded(auto))}"><span>${rv231Short(auto)}</span>${rv224Impression(e)}</span>${rv231Token()}</span>`;
 }
 // La primera opción quita la elección personal. La sugerencia numérica se puede fijar explícitamente.
 function rv231Options(value,average=null,allowAuto=true){
@@ -596,7 +625,7 @@ function rv231Reference(average,label){
 }
 function rv231RowGrade(row){
  const value=row.derived?rv231Rounded(row.effective):row.effective;
- const tag=row.derived?rv231Token():row.firstImpression?rv231Token(rv225ImpressionGlyph()+'<span>Primera impresión</span>'):'';
+ const tag=(row.derived?rv231Token():'')+(row.firstImpression?rv231Token(rv225ImpressionGlyph()+'<span>Primera impresión</span>'):'');
  const original=row.initial!==null?`<small class="rv231-history" title="Primera impresión conservada">${rv225ImpressionGlyph()}${decimal(row.initial)}</small>`:'';
  return `<span class="rv231-row-grade score-tone-${scoreTone(value)}"><b>${value===null?'—':row.derived?rv231Short(value):decimal(value)}</b>${tag}${original}</span>`;
 }
@@ -646,10 +675,10 @@ function rv231MoveGrid(index){
 
 
 function rv231EditSeason(row){
- const n=row.number,active=row.firstImpression,manual=row.rating;
+ const n=row.number,active=row.firstImpression,manual=row.rating,current=rv231ImpressionScore(row);
  const history=row.initial!==null?`<span class="rv231-preserved" title="Primera impresión conservada">${rv225ImpressionGlyph()}Primera impresión <b>${decimal(row.initial)}</b></span>`:'';
  const action=active?'season-open':'season-mark';
- const status=history||`<button class="btn rv231-flag ${active?'is-active':''}" type="button" data-action="${action}" data-season="${n}" ${manual===null?'disabled title="Elige una nota de temporada para marcar tu primera impresión"':''} ${active?'aria-expanded="false" title="Consolidar la primera impresión" aria-label="Consolidar la primera impresión de temporada"':''}>${rv225ImpressionGlyph()}${active?'Consolidar':'Primera impresión'}</button>`;
+ const status=history||`<button class="btn rv231-flag ${active?'is-active':''}" type="button" data-action="${action}" data-season="${n}" ${current===null?'disabled title="Puntúa un capítulo o la temporada para marcar tu primera impresión"':''} ${active?'aria-expanded="false" title="Consolidar la primera impresión" aria-label="Consolidar la primera impresión de temporada"':''}>${rv225ImpressionGlyph()}${active?'Consolidar':'Primera impresión'}</button>`;
  return `<div class="rv231-season" data-row-season="${n}">
    <div class="rv231-season-title"><strong>Temporada ${n}</strong>
      <button type="button" data-action="episodes" class="rv230-link" data-season="${n}">Capítulos ${row.total?row.count+'/'+row.total:row.count||''}${svg('arrow',13)}</button>
@@ -659,8 +688,8 @@ function rv231EditSeason(row){
    ${status}
    <select class="selector${row.derived?' is-calculated':''}" data-action="season-rate" data-season="${n}" aria-label="Nota de temporada ${n}">${rv231Options(manual,row.average)}</select>
    ${active?`<div class="rv231-consolidate" hidden>
-    <span>${rv225ImpressionGlyph()}Primera impresión <b>${decimal(manual)}</b></span>
-    <label>Nota consolidada <select class="selector" data-second>${rv231Options(manual,row.average,false)}</select></label>
+    <span>${rv225ImpressionGlyph()}Primera impresión <b>${decimal(rv231FirstValue(row))}</b></span>
+    <label>Nota consolidada <select class="selector" data-second>${rv231Options(current,row.average,false)}</select></label>
     <button type="button" class="btn primary small" data-action="season-confirm" data-season="${n}">Consolidar nota</button>
     <button type="button" class="btn small ghost" data-action="season-unmark" data-season="${n}">Quitar marca</button>
     <button type="button" class="btn small ghost" data-action="season-open" data-season="${n}">Cancelar</button>
@@ -683,16 +712,17 @@ async function rv231WriteSeason(detail,n,action,value){
  const season={...(source.seasons?.[rv230SeasonIndex(source,n)]||{number:n,name:`Temporada ${n}`})};
  const score=rv225StoredRating(value);
  if(action==='season-rate'){
-   if(value===''){delete ratings[n];delete season.firstImpression}
+   if(value===''){delete ratings[n]}
    else if(score!==null)ratings[n]=score;
    else throw Error('Nota incorrecta.');
- }else if(action==='season-mark'&&row.rating!==null&&row.initial===null){
+ }else if(action==='season-mark'&&row.effective!==null&&row.initial===null&&!row.firstImpression){
    season.firstImpression=true;
+   if(row.derived)season.firstImpressionAtMark=rv231ImpressionScore(row);
  }else if(action==='season-unmark'&&row.firstImpression){
-   delete season.firstImpression;
+   rv231ClearMark(season);
  }else if(action==='season-confirm'&&row.firstImpression&&score!==null){
-   season.firstImpressionRating=row.rating;
-   delete season.firstImpression;
+   season.firstImpressionRating=rv231FirstValue(row);
+   rv231ClearMark(season);
    ratings[n]=score;
  }else if(action==='season-details'){
    const text=String(value.review||'').trim().slice(0,20000);
@@ -702,11 +732,14 @@ async function rv231WriteSeason(detail,n,action,value){
  const seasons=[...(source.seasons||[])],idx=rv230SeasonIndex(source,n);
  if(idx<0)seasons.push(season);else seasons[idx]=season;
  const e=old||createEntry(detail);
+ const restoreMark=rv231ImpressionState(e);
  const prev={seasons:e.seasons,seasonRatings:e.seasonRatings,updatedAt:e.updatedAt},demo=store.settings.demo;
  Object.assign(e,{seasons,seasonRatings:ratings,updatedAt:ISO()});
+ rv231DropEmptyMarks(e,season);
  if(!old)e.pending=true;
  store.settings.demo=false;
  try{await saveStore()}catch(err){
+   restoreMark();
    if(old)Object.assign(e,prev);else store.entries=store.entries.filter(x=>x!==e);
    store.settings.demo=demo;throw err;
  }
@@ -850,11 +883,13 @@ async function rv230Save(detail,number,draft){
  if(index===-1)seasons.push(season);
  else seasons[index]=season;
  const entry=existing||createEntry(detail),old=entry.seasons,oldDemo=store.settings.demo;
+ const restoreMark=rv231ImpressionState(entry);
  entry.seasons=seasons;
+ rv231DropEmptyMarks(entry,season);
  if(!existing)entry.pending=true;
  store.settings.demo=false;
  try{await saveStore()}catch(error){
-   entry.seasons=old;
+   entry.seasons=old;restoreMark();
    if(!existing)store.entries=store.entries.filter(x=>x!==entry);
    store.settings.demo=oldDemo;
    throw error;
@@ -2428,7 +2463,7 @@ async function rv221RefreshStorage(){const panel=$('.rv221-storage');if(!panel)r
 function rv221AppearanceBadge(c,entryId,season){const link=rv221Link(c,entryId,season)||(season!==null?rv221Link(c,entryId):''),v=link&&rv221Find(c,link);return v&&validImg(v.poster)?`<span class="rv221-card-portrait">${poster({...v,title:c.name})}</span>`:'';}
 
 // 2.24 — First impression is metadata, not a new score or playback.
-function rv224Impression(e){return e?.firstImpression===true&&hasScore(e)?'<span class="rv224-first" role="img" aria-label="Primera impresión" title="Primera impresión"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2.5h8v13l-4-3-4 3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 5v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>':'';}
+function rv224Impression(e){return e?.firstImpression===true&&rv231ImpressionScore(e)!==null?'<span class="rv224-first" role="img" aria-label="Primera impresión" title="Primera impresión"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2.5h8v13l-4-3-4 3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 5v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>':'';}
 function rv224IsProvisional(c,v=rv221Primary(c)){return !validImg(v.poster)||v.poster===c.tmdbProfile;}
 function rv224Promote(c,v,keep=true){const prev=rv221Primary(c);if(v.id===prev.id)return;c.visualVariants=(c.visualVariants||[]).filter(x=>x.id!==v.id);if(keep&&validImg(prev.poster))c.visualVariants=[{...prev,name:prev.name==='Principal'?(rv224IsProvisional(c,prev)?'Imagen TMDB':'Imagen anterior'):prev.name},...c.visualVariants];c.visualPrimaryId=v.id;c.visualPrimaryName=v.name||'Principal';c.poster=v.poster;c.posterView=posterView(v);c.bubbleView=v.bubbleView;}
 function rv224PreferPersonal(c){if(!rv224IsProvisional(c))return;const v=(c.visualVariants||[]).find(x=>validImg(x.poster)&&!rv224IsProvisional(c,x));if(v)rv224Promote(c,v);}
@@ -2456,13 +2491,15 @@ function rv225ImpressionHistory(e){
  return `<div class="rv225-history" aria-label="Primera impresión: ${decimal(n)}"><span>${rv225ImpressionGlyph()} Primera impresión</span><strong class="score-tone-${scoreTone(n)}" style="color:var(--score-color)">${decimal(n)}</strong></div>`;
 }
 function rv225ImpressionEditor(e){
+ const current=rv231ImpressionScore(e),first=rv231FirstValue(e);
  const prior=rv225StoredRating(e.firstImpressionRating);
  if(prior!==null)return `<div class="rv225-editor-history">${rv225ImpressionHistory(e)}<span class="rv225-consolidated">${svg('check',14)} Valoración consolidada</span></div>`;
- if(e.firstImpression&&hasScore(e))return `<div class="rv225-impression-controls"><button type="button" class="btn rv225-impression-button active" data-action="impression-open" aria-expanded="false">${rv225ImpressionGlyph()}<span>Consolidar valoración</span>${svg('arrow',16)}</button><div class="rv225-active-line"><span>Primera impresión activa</span><button type="button" class="btn small ghost" data-action="impression-unmark">Quitar marca</button></div><div class="rv225-consolidation" hidden><div class="rv225-consolidation-original"><span>Primera impresión</span><strong class="score-tone-${scoreTone(e.rating)}" style="color:var(--score-color)">${fmtScore(e)}</strong></div><label for="rv225-second-score">Nota consolidada</label><select class="form-control" id="rv225-second-score">${e.type==='tv'?rv231Options(e.rating,rv27SeasonAverage(e),false):ratingOptions(e.rating)}</select><div class="actions"><button type="button" class="btn primary" data-action="impression-confirm">${svg('check',16)} Consolidar</button><button type="button" class="btn ghost" data-action="impression-cancel">Cancelar</button></div></div></div>`;
- return `<button type="button" class="btn rv225-impression-button" data-action="impression-mark" ${hasScore(e)?'':'disabled'}>${rv225ImpressionGlyph()}<span>Primera impresión</span></button>`;
+ if(e.firstImpression&&current!==null)return `<div class="rv225-impression-controls"><button type="button" class="btn rv225-impression-button active" data-action="impression-open" aria-expanded="false">${rv225ImpressionGlyph()}<span>Consolidar valoración</span>${svg('arrow',16)}</button><div class="rv225-active-line"><span>Primera impresión activa</span><button type="button" class="btn small ghost" data-action="impression-unmark">Quitar marca</button></div><div class="rv225-consolidation" hidden><div class="rv225-consolidation-original"><span>Primera impresión</span><strong class="score-tone-${scoreTone(first)}" style="color:var(--score-color)">${decimal(first)}</strong></div><label for="rv225-second-score">Nota consolidada</label><select class="form-control" id="rv225-second-score">${e.type==='tv'?rv231Options(current,rv27SeasonAverage(e),false):ratingOptions(e.rating)}</select><div class="actions"><button type="button" class="btn primary" data-action="impression-confirm">${svg('check',16)} Consolidar</button><button type="button" class="btn ghost" data-action="impression-cancel">Cancelar</button></div></div></div>`;
+ return `<button type="button" class="btn rv225-impression-button" data-action="impression-mark" ${current!==null?'':'disabled'}>${rv225ImpressionGlyph()}<span>Primera impresión</span></button>`;
 }
 async function rv225ImpressionAction(action,button){
- const e=byId(UI.detail?.id);if(!e||!hasScore(e)||rv225StoredRating(e.firstImpressionRating)!==null)return;
+ const e=byId(UI.detail?.id);if(!e||rv225StoredRating(e.firstImpressionRating)!==null)return;
+ const current=rv231ImpressionScore(e);if(current===null)return;
  const controls=button.closest('.rv225-impression-controls');
  if(action==='impression-open'||action==='impression-cancel'){
   const panel=controls?.querySelector('.rv225-consolidation');if(!panel||!e.firstImpression)return;
@@ -2475,13 +2512,20 @@ async function rv225ImpressionAction(action,button){
  const n=action==='impression-confirm'?rv225StoredRating(controls?.querySelector('#rv225-second-score')?.value):null;
  if(action==='impression-confirm'&&n===null){toast('Elige una nota consolidada.');return;}
  if(!['impression-mark','impression-unmark','impression-confirm'].includes(action))return;
- const previous={rating:e.rating,firstImpression:e.firstImpression,firstImpressionRating:e.firstImpressionRating,updatedAt:e.updatedAt};
+ const restoreMark=rv231ImpressionState(e);
+ const previous={rating:e.rating,firstImpressionRating:e.firstImpressionRating,updatedAt:e.updatedAt,watched:e.watched,watchedAt:e.watchedAt,pending:e.pending};
+ const prevDemo=store.settings.demo;
  button.disabled=true;
- if(action==='impression-mark')e.firstImpression=true;
- else if(action==='impression-unmark')e.firstImpression=false;
- else {e.firstImpressionRating=Number(e.rating);e.rating=n;e.firstImpression=false;}
+ if(action==='impression-mark'){
+   e.firstImpression=true;
+   if(!hasScore(e))e.firstImpressionAtMark=current;
+ }else if(action==='impression-unmark')rv231ClearMark(e);
+ else {
+   e.firstImpressionRating=rv231FirstValue(e);rv231ClearMark(e);
+   if(hasScore(e))e.rating=n;else setRating(e,n);
+ }
  e.updatedAt=ISO();
- try{await saveStore()}catch(err){Object.assign(e,previous);button.disabled=false;toast('No se guardó el cambio.');return;}
+ try{await saveStore()}catch(err){Object.assign(e,previous);restoreMark();store.settings.demo=prevDemo;button.disabled=false;toast('No se guardó el cambio.');return;}
  render();if(UI.detail?.id===e.id)renderDetailModal();
  toast(action==='impression-confirm'?'Valoración consolidada. Primera impresión conservada.':action==='impression-mark'?'Primera impresión registrada.':'Marca de primera impresión retirada.');
 }

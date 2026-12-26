@@ -1981,3 +1981,96 @@ body:has(.rv223-overlay) .toast{z-index:10001}
 .rv228-more-list{grid-template-columns:repeat(auto-fill,minmax(94px,1fr));align-items:start;justify-items:center}
 .rv228-more-list .character-tile{max-width:126px;width:100%;min-width:0}
 @media(max-width:550px){.rv228-quality-scope>.btn{margin-left:0}.rv228-more-list{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}}
+
+/* RViw 2.30 · Capítulos de una temporada */
+.rv230-link,.rv230-tools button,.rv230-episode button,.rv230-nav button{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#ceb0fa;
+ background:transparent;border:0;border-radius:6px;font-size:12px;font-weight:600;
+ padding:5px 2px;line-height:1.4;
+}
+.rv230-link{grid-column:1/-1;align-self:start;justify-self:start;justify-content:start;flex-wrap:wrap;gap:2px 7px;min-height:28px;padding:3px 0}
+.rv230-link svg{flex:none}
+.rv230-link:hover,.rv230-tools button:hover,.rv230-nav button:not(:disabled):hover{color:white;text-decoration:underline;text-underline-offset:3px}
+.rv230-mean{color:var(--score-color);font-weight:550}
+.rv230-season-row>div{display:flex;flex-direction:column;min-width:0}
+.rv230-season-row .selector{min-width:0;width:100%}
+.rv212-personal-detail .rv27-season-item:has(.rv230-link){align-content:start;align-items:center}
+.rv230-dialog{padding:0;border:1px solid #504063;border-radius:20px;width:min(560px,calc(100vw - 24px));max-width:none;
+ max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);margin:auto;color:var(--text);background:linear-gradient(142deg,#241c35,#171322 46%,#151120);
+ box-shadow:0 22px 80px #030107ab;overflow:auto;overscroll-behavior:contain;--pad:24px;font-variant-numeric:tabular-nums}
+.rv230-dialog[open]{display:flex;flex-direction:column}
+.rv230-dialog::backdrop{background:rgba(6,3,13,.80)}
+.rv230-dialog [hidden]{display:none!important}
+.rv230-dialog>:not(.rv230-list){flex:none}
+.rv230-head{padding:21px var(--pad) 15px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.rv230-head>div{min-width:0}
+.rv230-head .eyebrow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 0 2px}
+.rv230-head h2{font-size:23px;line-height:1.3;letter-spacing:-.5px;margin:0}
+.rv230-head .close{background:#372b49;flex:none}
+.rv230-head .close:hover{background:#4b385f;color:#fff}
+.rv230-overview{padding:0 var(--pad);border-bottom:1px solid #c9a7fd21}
+.rv230-metrics{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;border:1px solid #ba8ff537;
+ background:linear-gradient(105deg,#b37bff14,#b18cf908);border-radius:13px;padding:14px 17px}
+.rv230-metrics>div{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:14px}
+.rv230-metrics>div+div{border-left:1px solid #c3a1eb36;padding-left:20px;display:flex;flex-direction:column;align-items:start}
+.rv230-metrics span:first-child{grid-column:1/-1;color:#d1c3e0;font-size:12px}
+.rv230-metrics strong{font-size:25px;font-weight:690;line-height:1.3;letter-spacing:-.6px}
+.rv230-metrics strong[class],.rv230-tools b{color:var(--score-color)}
+.rv230-track{display:block;background:#d6bdf61a;height:6px;border-radius:10px;overflow:hidden}
+.rv230-track i{display:block;height:100%;background:linear-gradient(90deg,#a56af8,#dbb6ff);border-radius:10px}
+.rv230-tools,.rv230-actions,.rv230-nav,#rv230-config{display:flex;align-items:center;gap:10px}
+.rv230-tools{justify-content:space-between;padding:8px 0;font-size:12px;color:var(--muted);flex-wrap:wrap;row-gap:0}
+.rv230-tools b{margin-left:4px}
+#rv230-config{padding:4px 0 12px;font-size:13px}
+#rv230-config input{margin-left:auto;width:84px;min-height:34px;padding:4px 8px}
+.rv230-list{overflow-y:auto;overscroll-behavior:contain;min-height:100px;padding:0 var(--pad);scrollbar-width:thin;scrollbar-color:#57426c transparent}
+.rv230-episode{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto 124px;gap:8px 19px;padding:9px 0}
+.rv230-episode+.rv230-episode{border-top:1px solid #ceb3ff17}
+.rv230-episode label{font-size:14px;cursor:pointer;font-weight:560}
+.rv230-episode button{color:var(--muted);font-weight:500;padding:8px}
+.rv230-episode button:hover,.rv230-episode button[aria-expanded=true]{background:#bf8bfb13;color:white}
+.rv230-episode button.has-review{color:#d5b4ff;background:#b786ff1a}
+.rv230-episode button.has-review::before{content:'';background:#ccb0ff;width:5px;height:5px;border-radius:50%}
+.rv230-episode select.selector{margin:0;padding:7px 10px;border-radius:9px;color:var(--score-color);border:1px solid var(--score-border);background-color:var(--score-bg);font-size:14px;font-weight:670;min-height:36px;min-width:0;cursor:pointer;width:100%}
+.rv230-episode select.score-tone-none{font-size:13px;font-weight:450}
+.rv230-episode option{background:#211932;color:var(--text)}
+.rv230-episode textarea{grid-column:1/-1;font-size:14px;line-height:1.5;resize:vertical;min-height:78px;max-height:40vh}
+.rv230-dialog :focus-visible{outline:2px solid #cba2f9;outline-offset:2px}
+.rv230-nav{justify-content:center;padding:5px var(--pad);border-top:1px solid #c9a7fd21;font-size:12px;color:var(--muted);flex-wrap:wrap;row-gap:1px}
+.rv230-nav button[data-ep-page]{font-size:21px;width:32px;padding:1px}
+.rv230-footer{padding:16px var(--pad);border-top:1px solid #c9a7fd21;background:#1d172a}
+.rv230-footer p{color:#ffa8b1;margin:0 0 10px;font-size:13px}
+.rv230-actions{justify-content:flex-end}
+.rv230-actions small{margin-right:auto;max-width:235px;color:var(--muted);font-size:12px;line-height:1.4}
+.rv230-actions .btn{font-size:13px}
+@media(max-width:650px){
+ .rv212-personal-detail .rv27-season-grid:has(.rv230-link){grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row}
+ .rv212-personal-detail .rv27-season-item:has(.rv230-link){grid-template-columns:auto 1fr auto;font-size:12px}
+ .rv212-personal-detail .rv27-season-item .rv230-link{grid-column:2;grid-row:1;justify-self:end;font-size:11px;gap:2px 4px}
+ .rv212-personal-detail .rv27-season-item:has(.rv230-link) strong{grid-column:3}
+}
+@media(max-width:500px){
+ .rv230-dialog{--pad:15px;max-height:calc(100dvh - 18px);width:calc(100vw - 16px);border-radius:15px}
+ .rv230-head{padding-block:14px 12px}.rv230-head h2{font-size:20px}
+ .rv230-metrics{padding:11px;gap:9px;grid-template-columns:1.2fr 1fr}
+ .rv230-metrics>div{column-gap:8px}.rv230-metrics>div+div{padding-left:12px}
+ .rv230-metrics span:first-child,.rv230-tools,.rv230-tools button{font-size:11px}
+ .rv230-metrics strong{font-size:22px}
+ .rv230-episode{gap:7px;grid-template-columns:minmax(0,1fr) auto 110px}
+ .rv230-episode label{font-size:13px}.rv230-episode button{padding:8px 4px;font-size:11px}
+ .rv230-episode select.selector{padding-inline:6px}
+ .rv230-actions{flex-wrap:wrap;row-gap:9px}
+ .rv230-actions small{flex:1 0 100%;max-width:none;font-size:11px}
+ .rv230-footer{padding-block:12px}
+ .rv230-season-row{font-size:13px;gap:8px;grid-template-columns:minmax(0,1fr) 112px}
+ .rv230-season-row .selector{padding-left:6px;font-size:13px}
+}
+@media(max-width:359px){
+ .rv230-episode button svg,.rv230-tools button svg{display:none}
+ .rv230-episode button.has-review::before{width:4px;height:4px}
+ .rv230-season-row .rv230-link{font-size:11px}
+ .rv230-tools b{margin-left:0}
+}
+@media(max-height:520px){
+ .rv230-dialog[open]{display:block}.rv230-list{overflow:visible}.rv230-head,.rv230-footer{padding-block:9px}
+}

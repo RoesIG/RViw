@@ -207,7 +207,7 @@ function normalizeImported(raw){
   if(!raw||Number(raw.version)>3||!Array.isArray(raw.entries)||!Array.isArray(raw.collections))throw new Error('El archivo no contiene una biblioteca RViw válida.');
   if(raw.entries.length>25000||raw.collections.length>5000)throw new Error('El archivo supera el límite admitido.');
   const entries=raw.entries.filter(e=>e&&typeof e.title==='string'&&['tv','movie'].includes(e.type)).map(e=>({
-    id:String(e.id||uuid()),tmdbId:Number.isInteger(Number(e.tmdbId))&&e.tmdbId?Number(e.tmdbId):null,type:e.type,title:e.title.slice(0,300),originalTitle:String(e.originalTitle||'').slice(0,300),year:String(e.year||'').slice(0,12),releaseDate:String(e.releaseDate||''),poster:validImg(e.poster)?e.poster:'',backdrop:validImg(e.backdrop)?e.backdrop:'',overview:String(e.overview||'').slice(0,20000),genres:Array.isArray(e.genres)?e.genres.map(String).slice(0,25):[],runtime:Number(e.runtime)||null,seasons:Array.isArray(e.seasons)?e.seasons.slice(0,200):[],seasonRatings:e.seasonRatings&&typeof e.seasonRatings==='object'?e.seasonRatings:{},rating:Number.isFinite(Number(e.rating))&&e.rating!==null&&e.rating!==''&&Number(e.rating)>=0&&Number(e.rating)<=10?Number(e.rating):null,firstImpression:e.firstImpression===true,firstImpressionRating:rv225StoredRating(e.firstImpressionRating),badges:Math.max(0,Math.min(5,Number(e.badges)||0)),posterView:posterView(e),posterCustomized:e.posterCustomized===true,watched:!!e.watched,pending:!!e.pending,watchedAt:e.watchedAt||null,watchCount:Math.max(0,Math.floor(Number(e.watchCount)||0)),viewings:Array.isArray(e.viewings)?e.viewings.filter(x=>typeof x==='string').slice(0,30000):[],reviews:cleanReviews(e.reviews),createdAt:e.createdAt||ISO(),updatedAt:e.updatedAt||ISO(),meritFixed:cleanMeritFixed(e.meritFixed),meritCustom:cleanMeritCustom(e.meritCustom),meritOrder:Array.isArray(e.meritOrder)?e.meritOrder.map(String).slice(0,10):[],featuredCharacters:Array.isArray(e.featuredCharacters)?e.featuredCharacters.map(String):[],featuredExtra:rv226Extra(e.featuredExtra)}));
+    id:String(e.id||uuid()),tmdbId:Number.isInteger(Number(e.tmdbId))&&e.tmdbId?Number(e.tmdbId):null,type:e.type,title:e.title.slice(0,300),originalTitle:String(e.originalTitle||'').slice(0,300),year:String(e.year||'').slice(0,12),releaseDate:String(e.releaseDate||''),poster:validImg(e.poster)?e.poster:'',backdrop:validImg(e.backdrop)?e.backdrop:'',overview:String(e.overview||'').slice(0,20000),genres:Array.isArray(e.genres)?e.genres.map(String).slice(0,25):[],runtime:Number(e.runtime)||null,seasons:Array.isArray(e.seasons)?e.seasons.slice(0,300):[],seasonRatings:e.seasonRatings&&typeof e.seasonRatings==='object'?e.seasonRatings:{},rating:Number.isFinite(Number(e.rating))&&e.rating!==null&&e.rating!==''&&Number(e.rating)>=0&&Number(e.rating)<=10?Number(e.rating):null,firstImpression:e.firstImpression===true,firstImpressionRating:rv225StoredRating(e.firstImpressionRating),badges:Math.max(0,Math.min(5,Number(e.badges)||0)),posterView:posterView(e),posterCustomized:e.posterCustomized===true,watched:!!e.watched,pending:!!e.pending,watchedAt:e.watchedAt||null,watchCount:Math.max(0,Math.floor(Number(e.watchCount)||0)),viewings:Array.isArray(e.viewings)?e.viewings.filter(x=>typeof x==='string').slice(0,30000):[],reviews:cleanReviews(e.reviews),createdAt:e.createdAt||ISO(),updatedAt:e.updatedAt||ISO(),meritFixed:cleanMeritFixed(e.meritFixed),meritCustom:cleanMeritCustom(e.meritCustom),meritOrder:Array.isArray(e.meritOrder)?e.meritOrder.map(String).slice(0,10):[],featuredCharacters:Array.isArray(e.featuredCharacters)?e.featuredCharacters.map(String):[],featuredExtra:rv226Extra(e.featuredExtra)}));
   const ids=new Set(entries.map(e=>e.id));
   const collections=raw.collections.filter(c=>c&&typeof c.name==='string').map(c=>({id:String(c.id||uuid()),name:c.name.slice(0,300),kind:['saga','trilogy','universe','custom'].includes(c.kind)?c.kind:'custom',mediaType:['movie','tv','mixed'].includes(c.mediaType)?c.mediaType:null,parentId:c.parentId?String(c.parentId):null,badges:Math.max(0,Math.min(5,Number(c.badges)||0)),description:String(c.description||'').slice(0,5000),cover:validImg(c.cover)?c.cover:'',coverView:collectionCoverView(c),featuredCharacters:Array.isArray(c.featuredCharacters)?c.featuredCharacters.map(String):[],slots:Array.isArray(c.slots)?c.slots.slice(0,1000).map(s=>({id:String(s.id||uuid()),entryId:s.type!=='separator'&&ids.has(s.entryId)?s.entryId:null,title:String(s.title||'').slice(0,300),type:s.type==='separator'?'separator':s.type==='tv'?'tv':'movie',note:String(s.note||'').slice(0,300),...(s.type==='separator'?{includeInAverage:s.includeInAverage!==false}:{})})):[]}));
   const colIds=new Set(collections.map(c=>c.id));collections.forEach(c=>{if(!colIds.has(c.parentId)||c.id===c.parentId)c.parentId=null});
@@ -489,7 +489,248 @@ function rv27SeasonRows(e){
 }
 function rv27SeasonAverage(e){const values=rv27SeasonRows(e).filter(x=>x.rating!==null).map(x=>x.rating);return values.length?values.reduce((a,b)=>a+b,0)/values.length:null;}
 function rv27AverageMarkup(e){const avg=rv27SeasonAverage(e);return avg===null?'':`<span class="rv27-season-average"><span class="rv27-score-label">Promedio de temporadas</span><strong class="score-tone-${scoreTone(avg)}">${fmtAvg(avg)}</strong></span>`;}
-function rv27SeasonList(e,showBars=true){const rows=rv27SeasonRows(e);return rows.length?`<section class="rv27-season-list" aria-label="Temporadas"><h3>Temporadas</h3><div class="rv27-season-grid" style="--rv-season-rows:${Math.ceil(rows.length/2)}">${rows.map(row=>`<div class="rv27-season-item score-tone-${scoreTone(row.rating)}"><span>Temporada ${row.number}</span><strong>${row.rating===null?'—':decimal(row.rating)}</strong>${showBars&&row.rating!==null?`<span class="rv211-season-track" aria-hidden="true"><i style="--season-fill:${row.rating*10}%"></i></span>`:''}</div>`).join('')}</div></section>`:'';}
+
+// RViw 2.30 · Las anotaciones opcionales viven en la temporada, junto a sus metadatos.
+// Se conservan en copias v3. Abrir una ficha no crea temporadas ni valoraciones.
+const rv230Limit=9999;
+function rv230SeasonIndex(e,number){
+ return (e.seasons||[]).findIndex(s=>Number(s?.number??s?.season_number)===number);
+}
+function rv230Chapters(e,number){
+ const season=e.seasons?.[rv230SeasonIndex(e,number)];
+ const total=Number(season?.episodes??season?.episode_count);
+ const notes={};
+ for(const [key,item] of Object.entries(season?.episodeReviews||{})){
+   if(!/^[1-9]\d{0,3}$/.test(key)||!item||typeof item!=='object')continue;
+   const rating=rv225StoredRating(item.rating), review=typeof item.review==='string'?item.review:'';
+   if(rating!==null||review.trim())notes[key]={rating,review};
+ }
+ const last=rv230Last(notes);
+ return {total:Number.isInteger(total)&&total>0&&total<=rv230Limit?Math.max(total,last):0,notes};
+}
+function rv230Last(notes){return Number(Object.keys(notes).at(-1))||0}
+function rv230Summary({notes,total}){
+ const scored=Object.values(notes).filter(hasScore), count=scored.length, average=avgEntries(scored);
+ const display=average===null?'—':average.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:2});
+ return {count,average,display,progress:total?`${count}/${total}`:String(count)};
+}
+function rv230Link(e,row){
+ const data=rv230Chapters(e,row.number),summary=rv230Summary(data);
+ const count=data.total?summary.progress:summary.count?`${summary.count}/—`:'';
+ const avg=summary.count?`<span class="rv230-mean score-tone-${scoreTone(summary.average)}">Prom. ${summary.display}</span>`:'';
+ return `<button type="button" class="rv230-link" data-action="episodes" data-season="${row.number}" aria-label="Capítulos de la temporada ${row.number}${count?', '+summary.progress+' puntuados':''}${avg?', promedio '+summary.display:''}">
+   <span>Capítulos${count?' '+count:''}</span>${avg}${svg('arrow',14)}</button>`;
+}
+function rv230EditSeason(e,row){
+ return `<div class="season-row rv230-season-row"><div><span>Temporada ${row.number}</span>${rv230Link(e,row)}</div>
+  <select class="selector" data-action="season-rate" data-season="${row.number}" aria-label="Nota de temporada ${row.number}">${ratingOptions(row.rating)}</select></div>`;
+}
+function rv230Entry(detail){
+ return byId(detail.id)||(detail.tmdbId?store.entries.find(e=>e.type==='tv'&&e.tmdbId===Number(detail.tmdbId)):null);
+}
+// Al reabrir desde Buscar, TMDB puede traer temporadas nuevas y carece de las notas locales.
+function rv230Source(detail){
+ if(detail.id||!detail.tmdbId)return detail;
+ const saved=rv230Entry(detail);
+ if(!saved)return detail;
+ const seasons=[...saved.seasons];
+ for(const item of detail.seasons||[]){
+   const n=Number(item?.number??item?.season_number);
+   if(!Number.isInteger(n)||n<1)continue;
+   const index=rv230SeasonIndex(saved,n);
+   if(index<0)seasons.push(item);
+   else if(!Number(seasons[index].episodes??seasons[index].episode_count)){
+     seasons[index]={...seasons[index],episodes:item.episodes??item.episode_count};
+   }
+ }
+ return {...saved,seasons};
+}
+async function rv230Save(detail,number,draft){
+ const existing=rv230Entry(detail);
+ const previous=rv230Source(detail);
+ if(previous.type!=='tv'||!rv27SeasonRows(previous).some(row=>row.number===number))throw Error('Temporada no disponible.');
+ if(!Number.isInteger(draft.total)||draft.total<0||draft.total>rv230Limit||(draft.total&&draft.total<rv230Last(draft.notes)))throw Error('Total de capítulos inválido.');
+ const seasons=[...((existing||detail).seasons||[])],index=rv230SeasonIndex(existing||detail,number);
+ const season={...(previous.seasons?.[rv230SeasonIndex(previous,number)]||{number,name:`Temporada ${number}`})};
+ // Conservar los metadatos de TMDB salvo que se haya corregido el total.
+ if(draft.total&&draft.total!==Number(season.episodes??season.episode_count))season.episodes=draft.total;
+ if(Object.keys(draft.notes).length)season.episodeReviews=structuredClone(draft.notes);
+ else delete season.episodeReviews;
+ if(index===-1)seasons.push(season);
+ else seasons[index]=season;
+ const entry=existing||createEntry(detail),old=entry.seasons,oldDemo=store.settings.demo;
+ entry.seasons=seasons;
+ if(!existing)entry.pending=true;
+ store.settings.demo=false;
+ try{await saveStore()}catch(error){
+   entry.seasons=old;
+   if(!existing)store.entries=store.entries.filter(x=>x!==entry);
+   store.settings.demo=oldDemo;
+   throw error;
+ }
+ return entry;
+}
+function rv230Open(number){
+ const detail=UI.detail;
+ if(!detail||detail.type!=='tv'||$('dialog.rv230-dialog'))return;
+ const existing=rv230Entry(detail),e=rv230Source(detail);
+ const season=rv27SeasonRows(e).find(row=>row.number===number);
+ if(!season)return;
+ const draft=rv230Chapters(e,number),original=JSON.stringify(draft);
+ const size=20,expanded=new Set();
+ let length=draft.total||Math.min(rv230Limit,rv230Last(draft.notes)+1),first=1,busy=false;
+ while(first<length&&hasScore(draft.notes[first]))first++;
+ let page=Math.floor((first-1)/size);
+ const dialog=document.createElement('dialog');
+ dialog.className='rv230-dialog';
+ dialog.setAttribute('aria-labelledby','rv230-title');
+ dialog.innerHTML=`
+  <header class="rv230-head"><div><div class="eyebrow">${esc(e.title)}</div>
+    <h2 id="rv230-title">Temporada ${number}</h2></div>
+    <button type="button" class="close" data-ep-close aria-label="Cerrar capítulos">×</button></header>
+  <div class="rv230-overview">
+    <div class="rv230-metrics" aria-live="polite"></div>
+    <div class="rv230-tools">
+     <span>Nota de temporada <b class="score-tone-${scoreTone(season.rating)}">${season.rating===null?'Sin puntuar':decimal(season.rating)}</b></span>
+     <button type="button" data-ep-total-toggle aria-expanded="false" aria-controls="rv230-config"></button>
+    </div>
+    <div id="rv230-config" hidden>
+     <label for="rv230-total">Total de capítulos</label>
+     <input type="number" inputmode="numeric" id="rv230-total" min="1" max="${rv230Limit}" step="1" class="form-control" placeholder="—">
+     <button class="btn small outline" type="button" data-ep-apply>Aplicar</button>
+    </div>
+  </div>
+  <div class="rv230-list"></div>
+  <div class="rv230-nav"></div>
+  <footer class="rv230-footer">
+   <p role="alert" hidden></p>
+   <div class="rv230-actions"><small>${existing?'El promedio es orientativo. Tus notas manuales se mantienen.':'La serie se guardará en Pendientes.'}</small>
+    <button type="button" class="btn ghost" data-ep-close>Cancelar</button>
+    <button type="button" class="btn primary" data-ep-save>${svg('check',16)} Guardar</button>
+   </div>
+  </footer>`;
+ const find=s=>$(s,dialog);
+ const list=find('.rv230-list'),nav=find('.rv230-nav'),config=find('#rv230-config'),total=find('#rv230-total'),toggle=find('[data-ep-total-toggle]'),save=find('[data-ep-save]');
+ const error=message=>{const p=find('[role="alert"]');p.textContent=message;p.hidden=!message};
+ function summary(){
+   const {progress,display,average,count}=rv230Summary(draft);
+   const label=draft.total&&count===draft.total?'Promedio':'Promedio parcial';
+   find('.rv230-metrics').innerHTML=`<div><span>Capítulos puntuados</span><strong>${progress}</strong>
+    ${draft.total?`<span class="rv230-track"><i style="width:${100*count/draft.total}%"></i></span>`:''}</div>
+    <div><span>${label}</span><strong class="score-tone-${scoreTone(average)}">${display}</strong></div>`;
+   toggle.innerHTML=`${svg('edit',14)} ${draft.total?'Ajustar total':'Definir total'}`;
+ }
+ function renderRows(){
+   const start=page*size+1,end=Math.min(length,start+size-1);
+   let html='';
+   for(let n=start;n<=end;n++){
+     const data=draft.notes[n],rating=data?.rating??null,open=expanded.has(n);
+     html+=`<section class="rv230-episode" data-episode="${n}">
+       <label for="rv230-note-${n}">Capítulo ${n}</label>
+       <button type="button" data-ep-review aria-label="Reseña del capítulo ${n}" aria-controls="rv230-review-${n}" aria-expanded="${open}" class="${data?.review.trim()?'has-review':''}">${svg('edit',14)} <span>Reseña</span></button>
+       <select id="rv230-note-${n}" aria-label="Nota del capítulo ${n}" class="selector score-tone-${scoreTone(rating)}">${ratingOptions(rating)}</select>
+       <textarea id="rv230-review-${n}" rows="3" class="form-control" aria-label="Texto de la reseña del capítulo ${n}" placeholder="¿Qué te pareció este capítulo?" ${open?'':'hidden'}></textarea>
+      </section>`;
+   }
+   list.innerHTML=html;
+   // Asignar el valor conserva también un salto de línea inicial en la reseña.
+   for(const el of $$('textarea',list))el.value=draft.notes[el.parentElement.dataset.episode]?.review||'';
+   list.scrollTop=0;
+   nav.innerHTML=(length>size?`<button type="button" data-ep-page="-1" aria-label="Capítulos anteriores" ${page===0?'disabled':''}>‹</button><span>${start}–${end} de ${length}</span><button type="button" data-ep-page="1" aria-label="Capítulos siguientes" ${end===length?'disabled':''}>›</button>`:'')+
+     (!draft.total&&length<rv230Limit?`<button type="button" data-ep-add>${svg('plus',14)} Añadir capítulo</button>`:'');
+   nav.hidden=!nav.childElementCount;
+ }
+ function configure(open){
+   config.hidden=!open;toggle.setAttribute('aria-expanded',String(open));error('');
+   total.value=draft.total||'';
+   if(open){total.focus();total.select()}
+ }
+ function applyTotal(){
+   const value=total.valueAsNumber,last=rv230Last(draft.notes);
+   if(!Number.isInteger(value)||value<1||value>rv230Limit||value<last){
+     error(value<last&&last?`El capítulo ${last} tiene una nota o reseña. El total debe ser al menos ${last}.`:`Escribe un número entero entre 1 y ${rv230Limit}.`);
+     total.focus();return false;
+   }
+   draft.total=length=value;page=Math.min(page,Math.floor((length-1)/size));
+   configure(false);summary();renderRows();toggle.focus();return true;
+ }
+ function changed(){
+   return JSON.stringify(draft)!==original||(!config.hidden&&total.value!==String(draft.total||''));
+ }
+ function finish(){
+   dialog.close();dialog.remove();
+   window.removeEventListener('beforeunload',protect);
+ }
+ function cancel(){
+   if(!busy&&(!changed()||confirm('¿Descartar los cambios sin guardar de esta temporada?')))finish();
+ }
+ function protect(event){if(changed()||busy){event.preventDefault();event.returnValue=''}}
+ async function commit(){
+   if(busy)return;
+   if(!config.hidden&&total.value!==String(draft.total||'')&&!applyTotal())return;
+   if(!changed()){finish();return}
+   busy=true;dialog.setAttribute('aria-busy','true');save.disabled=true;list.inert=true;nav.inert=true;find('.rv230-overview').inert=true;
+   let saved;
+   try{saved=await rv230Save(detail,number,draft)}
+   catch(err){
+     busy=false;dialog.removeAttribute('aria-busy');save.disabled=false;list.inert=false;nav.inert=false;find('.rv230-overview').inert=false;
+     error('No se pudo guardar. Tus cambios siguen aquí para que puedas reintentar.');return;
+   }
+   finish();
+   if(UI.detail===detail){
+     UI.detail=saved;
+     if(!existing)render();
+     renderDetailModal();
+     $(`#modal-layer [data-action="episodes"][data-season="${number}"]`)?.focus({preventScroll:true});
+   }
+   toast('Capítulos guardados.');
+ }
+ function update(event){
+   const field=event.target;
+   if(busy||!field.matches('select,textarea'))return;
+   const row=field.closest('[data-episode]'),n=row.dataset.episode,select=$('select',row);
+   const rating=rv225StoredRating(select.value),review=$('textarea',row).value;
+   if(rating===null&&!review.trim())delete draft.notes[n];
+   else draft.notes[n]={rating,review};
+   $('[data-ep-review]',row).classList.toggle('has-review',!!review.trim());
+   if(field===select){select.className='selector score-tone-'+scoreTone(rating);summary()}
+ }
+ list.addEventListener('input',update);
+ list.addEventListener('change',update);
+ dialog.addEventListener('keydown',event=>{
+   event.stopPropagation();
+   if(event.key==='Enter'&&event.target===total){event.preventDefault();applyTotal()}
+ });
+ dialog.addEventListener('cancel',event=>{event.preventDefault();cancel()});
+ dialog.addEventListener('click',event=>{
+   if(busy)return;
+   if(event.target===dialog){
+     const r=dialog.getBoundingClientRect();
+     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)cancel();
+     return;
+   }
+   const b=event.target.closest('button');if(!b||b.disabled)return;
+   if(b.matches('[data-ep-close]'))return cancel();
+   if(b===save)return commit();
+   if(b===toggle)return configure(config.hidden);
+   if(b.matches('[data-ep-apply]'))return applyTotal();
+   if(b.matches('[data-ep-review]')){
+     const row=b.closest('[data-episode]'),n=Number(row.dataset.episode),area=$('textarea',row);
+     area.hidden=!area.hidden;b.setAttribute('aria-expanded',String(!area.hidden));
+     if(area.hidden)expanded.delete(n);
+     else{expanded.add(n);area.focus({preventScroll:true});area.scrollIntoView({block:'nearest'})}
+   }else if(b.matches('[data-ep-page]')){
+     page+=Number(b.dataset.epPage);renderRows();$('select',list)?.focus({preventScroll:true});
+   }else if(b.matches('[data-ep-add]')&&length<rv230Limit){
+     page=Math.floor(length++/size);renderRows();find(`#rv230-note-${length}`).focus();
+   }
+ });
+ summary();renderRows();
+ document.body.append(dialog);dialog.showModal();window.addEventListener('beforeunload',protect);
+}
+
+
+function rv27SeasonList(e,showBars=true){const rows=rv27SeasonRows(e);return rows.length?`<section class="rv27-season-list" aria-label="Temporadas"><h3>Temporadas</h3><div class="rv27-season-grid" style="--rv-season-rows:${Math.ceil(rows.length/2)}">${rows.map(row=>`<div class="rv27-season-item score-tone-${scoreTone(row.rating)}"><span>Temporada ${row.number}</span><strong>${row.rating===null?'—':decimal(row.rating)}</strong>${showBars&&row.rating!==null?`<span class="rv211-season-track" aria-hidden="true"><i style="--season-fill:${row.rating*10}%"></i></span>`:''}${showBars?rv230Link(e,row):''}</div>`).join('')}</div></section>`:'';}
 function detailReadMarkup(e){
  const n=Number(e.watchCount)||0;
  return `<div class="rv1-detail rv211-work-detail rv212-personal-detail score-tone-${scoreTone(e.rating)}" data-rv211-work="${esc(e.id)}">
@@ -831,8 +1072,8 @@ function renderSettings(){return `<div class="settings-grid"><section class="pan
 function renderModal(title,content,{size='',subtitle=''}={}){if(title!=='Personaje')rvRememberCharacterScroll();const layer=$('#modal-layer');const newlyOpened=layer.hidden;layer.hidden=false;UI.modalId=title;layer.innerHTML=`<div class="modal ${size} ${newlyOpened?'modal-opening':''}"><div class="modal-top"><div><h2>${esc(title)}</h2>${subtitle?`<p>${esc(subtitle)}</p>`:''}</div><button type="button" class="close" aria-label="Cerrar" data-action="close-modal">×</button></div><div class="modal-body">${content}</div></div>`;layer.scrollTop=0}
 function closeModal(){if(UI.rvCrop){rvCloseCharacterCrop();return}if(UI.modalId==='Gestionar imágenes'&&UI.rv224Manage){const id=UI.rv224Manage;UI.rv224Manage=null;renderCharacterProfile(id);return;}rvResetCharacterContext();UI.rvActorReturn=null;UI.coverCollectionId=null;UI.posterEditor=false;UI.posterDraft=null;UI.detail=null;UI.externalVisible=false;UI.externalData=null;UI.modalId=null;UI.characterId=null;UI.characterReturn=null;UI.characterPicker=null;UI.castData=null;UI.detailEdit=false;$('#modal-layer').hidden=true;$('#modal-layer').innerHTML=''}
 function detailMarkup(e){const saved=byId(e.id);const isSeen=!!e.watched;const list=store.collections.filter(c=>(!c.parentId||c.kind!=='universe')&&collectionAccepts(c,e.type));const belongs=c=>(c.slots||[]).some(s=>s.entryId===e.id);
- const seasons=rv27SeasonRows(e);
- const seasonPanel=e.type==='tv'?`<div class="divider"></div><div class="section-head"><div><h3 style="margin:0">Temporadas</h3><p class="small-text">No modifican tu nota general.</p></div><div class="rv27-season-edit-tools">${rv27AverageMarkup(e)}<button class="btn small outline" data-action="add-season">+ Temporada</button></div></div>${seasons.length?seasons.map(s=>`<div class="season-row"><span>Temporada ${Number(s.number)}${s.episodes?` · ${s.episodes} episodios`:''}</span><select class="selector" data-action="season-rate" data-season="${Number(s.number)}" aria-label="Nota de temporada ${Number(s.number)}">${ratingOptions(s.rating)}</select></div>`).join(''):'<p class="muted small-text">Todavía no hay temporadas registradas; puedes añadirlas manualmente.</p>'}`:'';
+ const seasonSource=e.type==='tv'?rv230Source(e):e,seasons=rv27SeasonRows(seasonSource);
+ const seasonPanel=e.type==='tv'?`<div class="divider"></div><div class="section-head"><div><h3 style="margin:0">Temporadas</h3><p class="small-text">No modifican tu nota general.</p></div><div class="rv27-season-edit-tools">${rv27AverageMarkup(seasonSource)}<button class="btn small outline" data-action="add-season">+ Temporada</button></div></div>${seasons.length?seasons.map(row=>rv230EditSeason(seasonSource,row)).join(''):'<p class="muted small-text">Todavía no hay temporadas registradas; puedes añadirlas manualmente.</p>'}`:'';
  const collections=list.length?`<div class="divider"></div><div class="section-head"><h3 style="margin:0">Colecciones</h3></div><div class="calendar-row">${list.map(c=>`<label class="switch-row"><input type="checkbox" data-action="membership" data-collection="${esc(c.id)}" ${belongs(c)?'checked':''}> ${esc(c.name)}</label>`).join('')}</div>`:'';
  return `<div class="detail-hero"><div class="detail-poster">${poster(e)}</div><div class="detail-main"><div class="eyebrow">${kindText(e.type)}${e.tmdbId?' · TMDB':' · Ficha manual'}</div><h3>${esc(e.title)}</h3><div class="meta">${e.year?`<span class="pill muted">${esc(e.year)}</span>`:''}${e.runtime?`<span class="pill muted">${Number(e.runtime)} min</span>`:''}${e.genres?.slice(0,3).map(g=>`<span class="pill muted">${esc(g)}</span>`).join('')||''}${e.pending&&!e.watched?'<span class="pill">Pendiente</span>':isSeen?'<span class="pill green">Vista</span>':'<span class="pill muted">Sin ver</span>'}</div><p>${esc(e.overview||'Sin sinopsis disponible. Puedes añadir una descripción a una ficha manual.')}</p><div class="actions">${isSeen&&saved?'<button class="btn outline" data-action="return-detail">Volver a ficha</button>':''}${!isSeen?`<button class="btn primary" data-action="mark-seen">${svg('check',16)} Marcar vista</button>`:''}${!isSeen&&!e.pending?`<button class="btn outline" data-action="add-pending">${svg('clock',16)} Añadir a pendientes</button>`:''}${e.pending&&!isSeen?`<button class="btn ghost" data-action="remove-pending">Quitar de pendientes</button>`:''}</div></div></div>
  ${validImg(e.poster)?`<div class="poster-adjust-bar"><button class="btn small outline" type="button" data-action="toggle-poster">${svg('edit',15)} ${UI.posterEditor?'Ocultar ajustes de portada':'Ajustar portada'}</button><span class="small-text">Puedes mostrarla completa o mover su encuadre.</span></div>${UI.posterEditor?posterEditorMarkup(e):''}`:''}<div class="details-fields"><div class="rating-row"><div class="field"><label for="rate-entry">${e.firstImpression?'Nota de primera impresión':'Tu nota general'}</label><select id="rate-entry" class="form-control" data-action="rate-entry">${ratingOptions(e.rating)}</select>${rv225ImpressionEditor(e)}</div><div><div class="form-label">Vis · Prioridad entre notas iguales</div><div class="badges-picker">${Array.from({length:5},(_,i)=>`<button class="vis-button ${i<(e.badges||0)?'on':''}" data-action="entry-badge" data-n="${i+1}" aria-label="${i+1} Vis" title="${i+1} Vis" ${!isSeen&&!hasScore(e)&&rv27SeasonAverage(e)===null?'disabled':''}>${visIcon}</button>`).join('')}<span class="small-text" style="margin-left:12px">${e.badges||0} / 5</span></div></div></div><p class="small-text">Al elegir una nota, se guarda automáticamente y la obra pasa a tu biblioteca de vistas. Puedes cambiarla después. Los Vis no alteran la nota.</p>
@@ -1333,6 +1574,7 @@ async function handleClick(ev){if(Date.now()<badgeOrderSuppressUntil&&ev.target.
     const e=ensureAndLink();if(e.watchCount>0){const before={watchCount:e.watchCount,viewings:e.viewings};const dates=rv210ViewingDates(e);rv210CorrectViewing(e,-1,dates.length&&rv210ViewingCount(e)===dates.length?dates.length-1:null);try{await saveAndRender('Se corrigió el contador.')}catch(err){Object.assign(e,before);throw err}}return;
   }
   if(a==='external-ratings'){await loadExternal();return}
+  if(a==='episodes'){rv230Open(Number(button.dataset.season));return}
   if(a==='add-season'){
     renderModal('Añadir temporada',`<form class="field" id="season-form"><label>Número de temporada</label><input name="season" type="number" min="1" max="300" required placeholder="1"><button class="btn primary" type="submit">Añadir</button></form>`,{size:'narrow'});return;
   }

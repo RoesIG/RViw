@@ -40,7 +40,7 @@ const rvAlbum=(()=>{
    const html=oldHonor();
    return rvHonor.gallery?html:html.replace('</div></section>',()=>'</div>'+link()+'</section>');
  };
- renderSettings=function(){return oldSettings()+`<section class="panel rc-settings"><div><h3>Coleccionables</h3><p class="muted small-text">Elige cómo se revela cada cromo al girarlo. El modo de movimiento reducido del dispositivo también se respeta.</p></div><label>Animación de recogida <select data-rc-pref="fx">${opt({full:'Completa',reduced:'Reducida',instant:'Instantánea'},C.state().fx)}</select></label></section>`};
+ renderSettings=function(){return oldSettings()+`<section class="panel rc-settings"><div><h3>Coleccionables</h3><p class="muted small-text">Elige cómo se revela cada cromo al girarlo. El modo de movimiento reducido del dispositivo también se respeta.</p></div><label>Animación de recogida <select data-rc-pref="fx">${opt({full:'Completa',reduced:'Reducida',instant:'Instantánea'},C.state().fx)}</select></label>${rv233Sound.settings()}</section>`};
  function lock(c){
    const visible=c.h==='v',m=c.h==='m';
    const [n,d]=C.progress(c.id)||[0,1];
@@ -132,6 +132,7 @@ const rvAlbum=(()=>{
    if(!dialog||closing)return;
    closing=true;
    const el=dialog,run=stage;
+   if(run)rv233Sound.close();
    try{
      if(run?.saving)await run.saving.catch(()=>{});
      if(run&&!run.replay&&C.pending().length)await C.update(s=>{s.later=true});
@@ -255,10 +256,10 @@ const rvAlbum=(()=>{
    const w=run.replay?{id:run.replay}:C.pending()[0];
    if(!w)return;
    const c=C.catalog.get(w.id),prior=run.phase;
-   run.phase='saving';run.alert.textContent='';
+   run.phase='saving';run.alert.textContent='';rv233Sound.prepare();
    if(!run.replay){
      try{run.saving=C.claim(w);await run.saving}
-     catch(e){run.spin.style.transform='';run.phase=prior;run.alert.textContent='No se guardó el giro. Vuelve a intentarlo.';return}
+     catch(e){rv233Sound.close();run.spin.style.transform='';run.phase=prior;run.alert.textContent='No se guardó el giro. Vuelve a intentarlo.';return}
      finally{run.saving=null}
    }
    if(stage!==run||closing)return;
@@ -272,6 +273,7 @@ const rvAlbum=(()=>{
    run.msg.innerHTML='<small>✦</small>';
    spin.insertAdjacentHTML('beforeend',`<span class="rc-back">${A.front(c)}</span>`);
    run.el.classList.add('rc-lit');
+   rv233Sound.play(c.r,duration,run.chain);
    if(fx==='full'){
      burst(run,c,duration);
      const turns=c.r<2?180:c.r<4?540:900;

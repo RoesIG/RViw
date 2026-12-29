@@ -3,7 +3,7 @@
 const rv29Stats={type:'all',sort:'rating',groups:new Map(),serial:0};
 const rv29Num=n=>Number(n).toLocaleString('es-ES');
 const rv29Pct=(n,d)=>d?Math.round(n/d*100):0;
-function rv29Data(){const entries=[...new Map(store.entries.filter(e=>rv29Stats.type==='all'||e.type===rv29Stats.type).map(e=>[e.id,e])).values()],watched=entries.filter(e=>e.watched),scores=watched.filter(hasScore),waiting=entries.filter(e=>e.pending&&!e.watched);return {entries,watched,scores,waiting};}
+function rv29Data(){const entries=[...new Map(store.entries.filter(e=>rv29Stats.type==='all'||e.type===rv29Stats.type).map(e=>[e.id,e])).values()],watched=entries.filter(e=>e.watched),scores=watched.filter(hasScore),waiting=entries.filter(e=>e.pending&&!e.watched&&!rv233Views(e).length);return {entries,watched,scores,waiting};}
 function rv29Register(label,rows,kind='entry'){const key=String(++rv29Stats.serial);rv29Stats.groups.set(key,{label,rows,kind});return key;}
 function rv29Metric(label,value,icon,rows,sub='',kind='entry'){return `<button type="button" class="rv29-metric" ${rows?`data-rv29-stat="${rv29Register(label,rows,kind)}"`:'disabled'}><span class="rv29-metric-icon">${svg(icon,22)}</span><strong>${value}</strong><span>${esc(label)}</span>${sub?`<small>${esc(sub)}</small>`:''}</button>`;}
 function rv29Section(title,body,extra=''){return `<section class="rv29-stat-section ${extra}"><h2>${esc(title)}</h2>${body}</section>`;}
@@ -204,7 +204,7 @@ function rv29TypeComparison(watched){const rows=[['Películas','movie'],['Series
 function rv29Statistics(){rv29Stats.groups.clear();rv29Stats.serial=0;const {entries,watched,scores,waiting}=rv29Data(),a=rv229Analysis(watched,scores,entries),movies=watched.filter(e=>e.type==='movie'),tv=watched.filter(e=>e.type==='tv'),perfect=scores.filter(e=>Number(e.rating)===10),series=rv231StatsData(entries),known=movies.filter(e=>Number(e.runtime)>0),minutes=known.reduce((a,e)=>a+Number(e.runtime),0);const avg=avgEntries(scores),count=entries.length,membership=new Map();for(const c of store.collections)for(const id of new Set(c.slots.map(s=>s.entryId).filter(Boolean)))membership.set(id,(membership.get(id)||0)+1);return `<div class="rv29-stats"><header class="rv29-stat-hero"><div><span class="eyebrow">RViw · Biblioteca personal</span><h2>Tu mirada al cine y las series</h2><div class="rv29-hero-count"><strong>${rv29Num(watched.length)}</strong><span>obras vistas</span></div><div class="rv29-hero-track"><i style="--w:${rv29Pct(scores.length,watched.length)}%"></i></div><small>${scores.length} valoradas de ${watched.length} vistas</small></div><div class="rv29-hero-orbit score-tone-${scoreTone(avg)}"><svg viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="76" stroke="#ffffff12" fill="none" stroke-width="5"/><circle class="rv29-hero-ring" cx="90" cy="90" r="76" stroke="currentColor" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="${(avg??0)*10} 100" transform="rotate(-90 90 90)"/></svg><div><span>Nota media</span><strong>${fmtAvg(avg)}</strong><small>${scores.length} valoraciones</small></div></div></header><div class="rv29-stat-toolbar"><div class="rv29-stat-tabs" role="group" aria-label="Tipo de obra">${[['all','Todo'],['movie','Películas'],['tv','Series']].map(([id,n])=>`<button data-rv29-type="${id}" aria-pressed="${rv29Stats.type===id}">${n}</button>`).join('')}</div><span>${rv29Num(count)} fichas en esta vista</span></div><div class="rv29-metrics">${rv29Metric('Películas vistas',rv29Num(movies.length),'film',movies)}${rv29Metric('Series vistas',rv29Num(tv.length),'tv',tv)}${rv29Metric('Pendientes',rv29Num(waiting.length),'clock',waiting)}${rv29Metric('Notas perfectas',rv29Num(perfect.length),'star',perfect,`${rv29Pct(perfect.length,scores.length)}% de valoradas`)}${rv29Metric('Temporadas puntuadas',rv29Num(series.rated.length),'layers',series.rated,`${series.parts.length} temporadas registradas`,'season')}${rv29Metric('Duración de películas',minutes?`${rv29Num(Math.round(minutes/60))} h`:'—','clock',known,`${known.length} con duración · una vez cada una`)}</div><div class="rv29-stat-grid">
   ${rv29Section('Estado de las valoraciones',rv229Status(a),'rv229-state')}
   ${rv29Section('Cambios desde la primera impresión',rv229Changes(a),'rv229-history')}
-  ${rv29Section('Distribución de valoraciones',rv29Histogram(scores),'rv29-stat-wide')}${rv29Section('Tus valoraciones',rv29ScoreSummary(scores))}${rv29Section('Biblioteca y colecciones',`<div class="rv29-summary-lines">${[['Fichas guardadas',entries],['Vistas sin nota',watched.filter(e=>!hasScore(e))],['Obras fuera de colecciones',entries.filter(e=>!membership.has(e.id))],['Obras en varias colecciones',entries.filter(e=>(membership.get(e.id)||0)>1)]].map(([n,r])=>`<button data-rv29-stat="${rv29Register(n,r)}"><span>${n}</span><b>${r.length}</b></button>`).join('')}<div><span>Colecciones en la biblioteca</span><b>${store.collections.length}</b></div>${rv229CountLink('Con reproducción registrada',a.logged,'','viewings')}${rv229CountLink(rv29Stats.type==='movie'?'Películas revisitadas':rv29Stats.type==='tv'?'Series revisitadas':'Obras revisitadas',a.revisited,'','viewings')}<button data-rv210-viewings><span>Reproducciones registradas</span><b>${rv29Num(entries.reduce((s,e)=>s+rv210ViewingCount(e),0))}</b></button></div>`)}<div class="rv29-stat-pref-head"><h2>Tus preferencias</h2><label>Ordenar por <select data-rv29-stat-sort><option value="rating" ${rv29Stats.sort==='rating'?'selected':''}>Nota media</option><option value="count" ${rv29Stats.sort==='count'?'selected':''}>Cantidad vista</option></select></label></div>${rv29Section('Géneros',rv29Preferences(watched,'genre'))}${rv29Section('Décadas de estreno',rv29Preferences(watched,'decade'))}${rv29Stats.type==='all'?rv29Section('Películas y series',rv29TypeComparison(watched)):''}${rv29Stats.type!=='movie'?rv29Section('Temporadas y capítulos',rv29SeasonStats(series)):''}${rv29Section('Reconocimientos de obras',rv29Recognition(watched,a))}${rv29Section('Actividad registrada',rv29Activity(watched))}${rv29Section('Personajes e intérpretes · biblioteca completa',rv29People(),'rv29-stat-wide')}</div></div>`;}
+  ${rv29Section('Distribución de valoraciones',rv29Histogram(scores),'rv29-stat-wide')}${rv29Section('Tus valoraciones',rv29ScoreSummary(scores))}${rv29Section('Biblioteca y colecciones',`<div class="rv29-summary-lines">${[['Fichas guardadas',entries],['Vistas sin nota',watched.filter(e=>!hasScore(e))],['Obras fuera de colecciones',entries.filter(e=>!membership.has(e.id))],['Obras en varias colecciones',entries.filter(e=>(membership.get(e.id)||0)>1)]].map(([n,r])=>`<button data-rv29-stat="${rv29Register(n,r)}"><span>${n}</span><b>${r.length}</b></button>`).join('')}<div><span>Colecciones en la biblioteca</span><b>${store.collections.length}</b></div>${rv229CountLink('Con reproducción registrada',a.logged,'','viewings')}${rv229CountLink(rv29Stats.type==='movie'?'Películas revisitadas':rv29Stats.type==='tv'?'Series revisitadas':'Obras revisitadas',a.revisited,'','viewings')}<button data-rv210-viewings><span>Reproducciones registradas</span><b>${rv29Num(entries.reduce((s,e)=>s+rv210ViewingCount(e),0))}</b></button>${entries.some(e=>rv233Views(e).length)?`<button data-rv210-viewings><span>Visualizaciones de capítulos</span><b>${rv29Num(entries.reduce((s,e)=>s+rv233Views(e).length,0))}</b></button>`:''}</div>`)}<div class="rv29-stat-pref-head"><h2>Tus preferencias</h2><label>Ordenar por <select data-rv29-stat-sort><option value="rating" ${rv29Stats.sort==='rating'?'selected':''}>Nota media</option><option value="count" ${rv29Stats.sort==='count'?'selected':''}>Cantidad vista</option></select></label></div>${rv29Section('Géneros',rv29Preferences(watched,'genre'))}${rv29Section('Décadas de estreno',rv29Preferences(watched,'decade'))}${rv29Stats.type==='all'?rv29Section('Películas y series',rv29TypeComparison(watched)):''}${rv29Stats.type!=='movie'?rv29Section('Temporadas y capítulos',rv29SeasonStats(series)):''}${rv29Section('Reconocimientos de obras',rv29Recognition(watched,a))}${rv29Section('Actividad registrada',rv29Activity(watched))}${rv29Section('Personajes e intérpretes · biblioteca completa',rv29People(),'rv29-stat-wide')}</div></div>`;}
 function rv229Result(x,kind){
   let detail='',meta='',action='open-entry',name=x.title,photo=x;
   if(kind==='season'){
@@ -268,10 +268,116 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-rv29-stat-sort
 document.addEventListener('input',rv229Search);
 
 /* 2.10 — corrección de reproducciones, sin inventar fechas ni tocar valoraciones. */
-const rv210Viewings={ids:[],query:'',busy:false,type:'all'};
-function rv210ViewingRows(){return rv210Viewings.ids.map(byId).filter(Boolean);}
-function rv210ViewingsList(){const rows=rv210ViewingRows();return rows.map(e=>{const dates=rv210ViewingDates(e),n=rv210ViewingCount(e),undated=n-dates.length;return `<article class="rv210-log-row" data-rv210-log-row="${esc(e.id)}" data-rv210-name="${esc(e.title.toLocaleLowerCase('es'))}"><button class="rv210-log-work" data-action="open-entry" data-id="${esc(e.id)}"><span class="rv29-result-art">${poster(e)}</span><span><strong>${esc(e.title)}</strong><small>${kindText(e.type)}${e.year?' · '+esc(e.year):''}${latestViewing(e)?' · '+esc(rv210DateLabel(latestViewing(e))):' · Sin fecha registrada'}</small></span></button><div class="rv210-log-counter"><button type="button" class="square-btn" data-rv210-adjust="-1" data-id="${esc(e.id)}" ${n?'':'disabled'} aria-label="Restar reproducción a ${esc(e.title)}" title="Restar un registro sin fecha o el más antiguo">−</button><b aria-label="Reproducciones">${n}</b><button type="button" class="square-btn" data-rv210-adjust="1" data-id="${esc(e.id)}" aria-label="Sumar reproducción a ${esc(e.title)}" title="Corregir cantidad sin registrar una fecha nueva">+</button></div>${dates.length||undated>0?`<details class="rv210-log-dates"><summary>Ver registros${undated?` · ${undated} sin fecha`:''}</summary>${dates.map((d,i)=>`<div><span>${esc(rv210DateLabel(d))}${globalThis.rvAlbum?.record(e,d)||''}</span><button type="button" class="square-btn" data-rv210-date="${i}" data-id="${esc(e.id)}" aria-label="Eliminar reproducción del ${esc(rv210DateLabel(d))}">×</button></div>`).reverse().join('')}${undated?`<small>${undated} reproducciones sin fecha.</small>`:''}</details>`:''}</article>`;}).join('')||rv29Empty('Todavía no hay reproducciones registradas.');}
-function rv210FilterLog(){const q=rv210Viewings.query.trim().toLocaleLowerCase('es');for(const row of $$('[data-rv210-log-row]'))row.hidden=!row.dataset.rv210Name.includes(q);}
-function rv210OpenViewings(type='all',datedOnly=false){rv210Viewings.type=type;rv210Viewings.query='';const rows=store.entries.filter(e=>(type==='all'||e.type===type)&&rv210ViewingCount(e)>0&&(!datedOnly||latestViewing(e)));rows.sort((a,b)=>(latestViewing(b)||'').localeCompare(latestViewing(a)||'')||a.title.localeCompare(b.title,'es'));rv210Viewings.ids=rows.map(e=>e.id);renderModal('Historial',`<div class="rv210-log"><div class="rv210-log-top"><strong data-rv210-log-total>${rv29Num(rows.reduce((n,e)=>n+rv210ViewingCount(e),0))} reproducciones</strong><small>Corrige cantidades o elimina registros concretos. Añadir aquí no registra una fecha nueva.</small></div><input type="search" class="rv29-result-search" data-rv210-log-search placeholder="Buscar película o serie..." aria-label="Buscar reproducciones"><div class="rv210-log-list">${rv210ViewingsList()}</div></div>`,{size:'wide'});}
-document.addEventListener('click',async ev=>{const opener=ev.target.closest('[data-rv210-viewings]');if(opener&&UI.page==='estadisticas'){rv210OpenViewings(rv29Stats.type);return;}const b=ev.target.closest('[data-rv210-adjust],[data-rv210-date]');if(!b||rv210Viewings.busy||!b.closest('.rv210-log'))return;const e=byId(b.dataset.id);if(!e)return;const before={watchCount:e.watchCount,viewings:e.viewings};const idx=b.hasAttribute('data-rv210-date')?Number(b.dataset.rv210Date):null;if(idx!==null&&!confirm('¿Eliminar esta reproducción registrada? La valoración no cambiará.'))return;const openRows=$$('.rv210-log-dates[open]').map(x=>x.closest('[data-rv210-log-row]').dataset.rv210LogRow);rv210Viewings.busy=true;try{rv210CorrectViewing(e,idx!==null?-1:Number(b.dataset.rv210Adjust),idx);await saveStore();render();const list=$('.rv210-log-list');if(list){list.innerHTML=rv210ViewingsList();for(const row of $$('[data-rv210-log-row]'))if(openRows.includes(row.dataset.rv210LogRow))row.querySelector('details')?.setAttribute('open','');$('[data-rv210-log-total]').textContent=rv29Num(rv210ViewingRows().reduce((n,e)=>n+rv210ViewingCount(e),0))+' reproducciones';rv210FilterLog();const row=$$('[data-rv210-log-row]').find(x=>x.dataset.rv210LogRow===e.id);row?.querySelector(`[data-rv210-adjust="${b.dataset.rv210Adjust||'-1'}"]:not(:disabled)`)?.focus({preventScroll:true});}toast('Registro corregido.');}catch(err){Object.assign(e,before);toast('No se pudo guardar la corrección.');}finally{rv210Viewings.busy=false;}});
-document.addEventListener('input',ev=>{if(ev.target.matches('[data-rv210-log-search]')){rv210Viewings.query=ev.target.value;rv210FilterLog();}});
+// 2.33 · Historial por fecha y correcciones del contador general por obra.
+const rv210Viewings={type:'all',mode:'time',query:'',busy:false,limit:60};
+function rv210ViewingRows(){
+ const {type,query}=rv210Viewings,term=normTitle(query);
+ return store.entries.filter(e=>(type==='all'||e.type===type)&&(rv210ViewingCount(e)>0||rv233Views(e).length)&&(!term||normTitle(e.title).includes(term)));
+}
+function rv233Timeline(entries){
+ const out=[];
+ for(const e of entries){
+   rv210ViewingDates(e).forEach((at,index)=>out.push({e,at,index}));
+   rv233Views(e).forEach((v,index)=>out.push({e,...v,index}));
+ }
+ return out.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||b.index-a.index);
+}
+function rv233HistoryTitle(e,sub){
+ return `<button type="button" class="rv210-log-work" data-action="open-entry" data-id="${esc(e.id)}">
+   <span class="rv29-result-art">${poster(e)}</span><span><strong>${esc(e.title)}</strong><small>${sub}</small></span></button>`;
+}
+function rv233DateButton(e,at,index,episode=false){
+ return `<button type="button" class="square-btn" ${episode?'data-rv233-delete':'data-rv210-date'}="${index}" data-id="${esc(e.id)}" data-time="${esc(at)}" aria-label="Eliminar registro de ${esc(e.title)} del ${esc(rv210DateLabel(at))}" title="Quitar este registro">×</button>`;
+}
+function rv233HistoryEntry(e){
+ const dates=rv210ViewingDates(e),n=rv210ViewingCount(e),undated=n-dates.length,views=rv233Views(e).length;
+ const details=dates.map((d,i)=>`<div><span>${esc(rv210DateLabel(d))} ${esc(rv233Time(d))}${globalThis.rvAlbum?.record(e,d)||''}</span>${rv233DateButton(e,d,i)}</div>`).reverse().join('');
+ const subtitle=kindText(e.type)+(e.year?' · '+esc(e.year):'')+(views?' · '+rv29Num(views)+' '+(views===1?'visualización de capítulo':'visualizaciones de capítulos'):'');
+ return `<article class="rv210-log-row" data-rv210-log-row="${esc(e.id)}">
+   ${rv233HistoryTitle(e,subtitle)}
+   <div class="rv210-log-counter">
+    <button type="button" class="square-btn" data-rv210-adjust="-1" data-id="${esc(e.id)}" ${n?'':'disabled'} aria-label="Restar reproducción general a ${esc(e.title)}" title="Restar un registro sin fecha o el más antiguo">−</button>
+    <b aria-label="Reproducciones generales">${n}</b>
+    <button type="button" class="square-btn" data-rv210-adjust="1" data-id="${esc(e.id)}" aria-label="Sumar reproducción general a ${esc(e.title)}" title="Corregir el contador sin añadir una fecha">+</button>
+   </div>${n?`<details class="rv210-log-dates"><summary>Registros generales${undated?` · ${undated} sin fecha`:''}</summary>${details}${undated?`<small>${undated} sin fecha.</small>`:''}</details>`:''}</article>`;
+}
+function rv233HistoryItem(item,previous){
+ const {e,at,index,episode}=item;
+ const day=rv210DateLabel(at);
+ const time=rv233Time(at);
+ const sub=episode?rv233EpisodeLabel(item):e.type==='tv'?'Serie · Reproducción general':'Película';
+ return `${!previous||rv210DateLabel(previous.at)!==day?`<h4 class="rv233-day">${esc(day)}</h4>`:''}
+ <article class="rv210-log-row rv233-event" data-rv210-log-row="${esc(e.id)}">
+  ${rv233HistoryTitle(e,esc(sub)+(episode?'':globalThis.rvAlbum?.record(e,at)||''))}
+  <time datetime="${esc(at)}">${time||'—'}</time>${rv233DateButton(e,at,index,!!episode)}</article>`;
+}
+function rv210ViewingsList(entries=rv210ViewingRows()){
+ const {mode,query,limit}=rv210Viewings,term=normTitle(query);
+ let rows=entries;
+ if(mode==='time')rows=rv233Timeline(rows);
+ else rows=rows.map(e=>({e,t:Date.parse(latestViewing(e))||0})).sort((a,b)=>b.t-a.t||a.e.title.localeCompare(b.e.title,'es')).map(x=>x.e);
+ if(!rows.length)return rv29Empty(term?'Sin coincidencias.':mode==='time'?'Todavía no hay visualizaciones con fecha.':'Todavía no hay reproducciones.');
+ const list=rows.slice(0,limit);
+ return list.map((x,i)=>mode==='time'?rv233HistoryItem(x,list[i-1]):rv233HistoryEntry(x)).join('')+
+    (rows.length>limit?`<button type="button" class="btn small outline" data-rv233-more>Mostrar más · ${rv29Num(rows.length-limit)} restantes</button>`:'');
+}
+function rv233LogHeader(entries){
+ const n=entries.reduce((s,e)=>s+rv210ViewingCount(e),0),episodes=entries.reduce((s,e)=>s+rv233Views(e).length,0);
+ return `<strong data-rv210-log-total>${rv29Num(n)} ${n===1?'reproducción general':'reproducciones generales'}</strong>${episodes?`<span>${rv29Num(episodes)} ${episodes===1?'visualización de capítulo':'visualizaciones de capítulos'}</span>`:''}
+  <small>${rv210Viewings.mode==='time'?'Las entradas sin fecha se conservan en «Por obra».':'Los botones + y − corrigen el contador general. Los capítulos se consultan en «Por fecha».'}</small>`;
+}
+function rv233SyncLog(){
+ const root=$('.rv210-log');if(!root)return;
+ const entries=rv210ViewingRows();
+ $('.rv210-log-top',root).innerHTML=rv233LogHeader(entries);
+ $('.rv210-log-list',root).innerHTML=rv210ViewingsList(entries);
+ $$('[data-rv233-mode]',root).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rv233Mode===rv210Viewings.mode)));
+}
+function rv210OpenViewings(type='all',datedOnly=false){
+ if(rv210Viewings.busy)return;
+ Object.assign(rv210Viewings,{type,query:'',limit:60,mode:'time'});
+ if(!datedOnly&&!rv210ViewingRows().some(e=>latestViewing(e)))rv210Viewings.mode='work';
+ renderModal('Historial',`<div class="rv210-log"><div class="rv233-log-actions">
+   <div role="group" aria-label="Organizar historial"><button type="button" data-rv233-mode="time">Por fecha</button><button type="button" data-rv233-mode="work">Por obra</button></div>
+   <input type="search" class="rv29-result-search" data-rv210-log-search placeholder="Buscar película o serie…" aria-label="Buscar reproducciones"></div>
+   <div class="rv210-log-top"></div><div class="rv210-log-list"></div></div>`,{size:'wide'});
+ rv233SyncLog();
+}
+document.addEventListener('input',ev=>{
+ if(ev.target.matches('[data-rv210-log-search]')){
+  rv210Viewings.query=ev.target.value;rv210Viewings.limit=60;
+  rv233SyncLog();
+ }
+});
+document.addEventListener('click',async ev=>{
+ if(rv210Viewings.busy)return;
+ if(ev.target.closest('[data-rv210-viewings]')&&UI.page==='estadisticas'){rv210OpenViewings(rv29Stats.type);return}
+ const b=ev.target.closest('.rv210-log button');if(!b||b.disabled)return;
+ if(b.dataset.rv233Mode){rv210Viewings.mode=b.dataset.rv233Mode;rv210Viewings.limit=60;rv233SyncLog();return}
+ if(b.hasAttribute('data-rv233-more')){rv210Viewings.limit+=60;rv233SyncLog();return}
+ if(!b.matches('[data-rv210-adjust],[data-rv210-date],[data-rv233-delete]'))return;
+ const e=byId(b.dataset.id);if(!e)return;
+ const episode=b.hasAttribute('data-rv233-delete');
+ const idx=episode?Number(b.dataset.rv233Delete):b.hasAttribute('data-rv210-date')?Number(b.dataset.rv210Date):null;
+ const old=episode?{episodeViewings:e.episodeViewings}:{watchCount:e.watchCount,viewings:e.viewings};
+ if(idx!==null){
+   const at=episode?rv233Views(e)[idx]?.at:rv210ViewingDates(e)[idx];
+   if(!at||b.dataset.time!==at){rv233SyncLog();return}
+   const label=episode?rv233EpisodeLabel(rv233Views(e)[idx]):'reproducción general';
+   if(!confirm(`¿Quitar este registro de «${e.title}» (${label}, ${rv210DateLabel(at)} ${rv233Time(at)})? Se conservan las notas y reseñas.`))return;
+ }
+ const active=$$('.rv210-log-dates[open]').map(x=>x.closest('[data-rv210-log-row]').dataset.rv210LogRow);
+ rv210Viewings.busy=true;b.disabled=true;
+ try{
+   if(episode){
+     e.episodeViewings=rv233Views(e).filter((_,i)=>i!==idx);
+     if(!e.episodeViewings.length)delete e.episodeViewings;
+   }else rv210CorrectViewing(e,idx!==null?-1:Number(b.dataset.rv210Adjust),idx);
+   await saveStore();
+ }catch(err){Object.assign(e,old);toast('No se pudo guardar la corrección.');return}
+ finally{rv210Viewings.busy=false;b.disabled=false}
+ render();rv233SyncLog();
+ for(const row of $$('[data-rv210-log-row]'))if(active.includes(row.dataset.rv210LogRow))row.querySelector('details')?.setAttribute('open','');
+ toast('Registro corregido.');
+});
+

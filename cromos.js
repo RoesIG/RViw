@@ -27,6 +27,10 @@ const rvCards=(()=>{
    out.favorites=validIds(a.favorites,owned);
    out.display=validIds(a.display,owned).slice(0,5);
    out.later=!!a.later;
+   if(a.audio&&typeof a.audio==='object'){
+     const volume=a.audio.volume;
+     out.audio={enabled:a.audio.enabled!==false,volume:Number.isFinite(volume)?Math.max(0,Math.min(100,Math.round(volume))):32};
+   }
    if(['compact','normal','large'].includes(a.size))out.size=a.size;
    if(['number','recent','rarity','count','name'].includes(a.order))out.order=a.order;
    if(['full','reduced','instant'].includes(a.fx))out.fx=a.fx;
@@ -367,7 +371,7 @@ const rvCards=(()=>{
  async function rollback(){
    if(!undo||viewBusy)return;
    const {lib,e,at,prior,added,updated}=undo;
-   if(lib!==store||byId(e.id)!==e||latestViewing(e)!==at||e.watchCount!==rv210ViewingCount(prior)+1){
+   if(lib!==store||byId(e.id)!==e||rv210ViewingDates(e).at(-1)!==at||e.watchCount!==rv210ViewingCount(prior)+1){
      clearUndo();toast('El registro cambió. Corrígelo desde la ficha.');return;
    }
    viewBusy=true;clearTimeout(undoTimer);

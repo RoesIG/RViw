@@ -58,6 +58,8 @@ const rvAlbum=(()=>{
  }
  function results(){
    const {owned}=C.counts(),s=C.state(),f=filter;
+   const dates=new Map();
+   if(s.order==='unlock')for(const w of s.wins)if(w.got&&!dates.has(w.id))dates.set(w.id,w.unlocked||'');
    const known=c=>owned.has(c.id)||c.h==='v';
    const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
    const term=norm(f.term);
@@ -71,6 +73,8 @@ const rvAlbum=(()=>{
    });
    list.sort((a,b)=>{
      const x=owned.get(a.id),y=owned.get(b.id);
+     if(s.order==='unlock')return (dates.get(b.id)||'').localeCompare(dates.get(a.id)||'')||Number(!!y)-Number(!!x);
+     if(s.order==='discover')return (y?.first||'').localeCompare(x?.first||'');
      if(s.order==='recent')return (y?.latest||'').localeCompare(x?.latest||'');
      if(s.order==='count')return (y?.n||0)-(x?.n||0);
      if(s.order==='rarity')return (known(b)?b.r:-1)-(known(a)?a.r:-1);
@@ -93,8 +97,8 @@ const rvAlbum=(()=>{
    ${select('status','Estado',{'':'Todos los estados',yes:'Descubiertos',no:'Bloqueados',fav:'Favoritos',v:'Visibles',m:'Enigmáticos',s:'Secretos'})}
    ${select('rarity','Rareza',{'':'Rareza',...A.names})}
    ${select('kind','Tipo',{'':'Tipo',...kinds})}
-   ${select('exp','Edición',{'':'Todas las ediciones','1':'Edición I'})}
-   ${select('order','Orden',{number:'Número',recent:'Más recientes',rarity:'Mayor rareza',count:'Más ejemplares',name:'Nombre'},true)}
+   ${select('exp','Edición',{'':'Todas las ediciones',...Object.fromEntries(rvCatalog.map(c=>[c.exp,'Edición '+c.exp]))})}
+   ${select('order','Orden',{number:'Número',recent:'Último giro',unlock:'Primer desbloqueo',discover:'Descubrimiento',rarity:'Mayor rareza',count:'Más ejemplares',name:'Nombre'},true)}
    ${select('size','Tamaño',{normal:'Normal',compact:'Compacto',large:'Grande'},true)}</div>
    <div id="rc-results">${results()}</div></section>`;
  }
@@ -113,6 +117,22 @@ const rvAlbum=(()=>{
    el.addEventListener('keydown',e=>e.stopPropagation());
    dialog=el;document.body.append(el);return el;
  }
+ function acquisition(c,data){
+   const copies=C.state().wins.filter(w=>w.id===c.id&&w.got);
+   const fmt=d=>d?esc(rv210DateLabel(d)):'Fecha desconocida';
+   const stamp=d=>fmt(d)+(d&&d.length>10?' · '+rv233Time(d):'');
+   const row=(n,d)=>`<div><dt>${n}</dt><dd>${fmt(d)}</dd></div>`;
+   const history=copies.map((w,i)=>`<li><b>${i+1}</b><span>${stamp(w.unlocked)}
+     ${!w.unlocked?`<small>Detectado por RViw el ${stamp(w.at)}</small>`:''}
+     <small>Giro · ${stamp(w.got)}</small></span></li>`).reverse().join('');
+   return `<dl class="v34-dates">
+     ${row('Primer desbloqueo',copies[0].unlocked)}
+     ${copies.length>1?row('Último desbloqueo',copies.at(-1).unlocked):''}
+     ${row('Descubierto',data.first)}
+     </dl>
+     <details class="v34-copies"><summary><span>${copies.length>1?'Fechas de los ejemplares':'Ver fechas y horas'}</span><b>×${data.n}</b></summary>
+     <ol>${history}</ol></details>`;
+ }
  function detail(id){
    const c=C.catalog.get(id),s=C.state(),data=C.counts().owned.get(id),known=data||c.h==='v';
    const el=dialog||create('detail','Detalle de cromo');
@@ -121,7 +141,7 @@ const rvAlbum=(()=>{
    <div><small>${A.id(id)}${known?' · '+A.names[c.r]+' · '+kinds[c.kind]:''}</small>
    <h2>${known?esc(c.name):c.h==='m'?'Enigmático':'Secreto'}</h2>
    <p>${known?esc(c.goal):c.h==='m'?esc(c.hint):'Lo descubrirás cuando llegue el momento.'}</p>
-   ${data?`<p class="rc-acquired">Descubierto el ${textDate(data.first)}${c.kind==='A'?' · ×'+data.n:''}</p>
+   ${data?`${acquisition(c,data)}
    <div class="rc-buttons">${btn('fav',favorite?'♥ Favorito':'♡ Favorito','btn ghost small',`aria-pressed="${favorite}" data-card="${id}"`)}
    ${btn('pin',display?'Quitar de la vitrina':'Añadir a vitrina','btn ghost small',`data-card="${id}" ${!display&&s.display.length===5?'disabled title="Vitrina completa"':''}`)}
    ${btn('replay','Repetir revelación','btn small',`data-card="${id}"`)}</div>`:''}
@@ -258,7 +278,7 @@ const rvAlbum=(()=>{
    const c=C.catalog.get(w.id),prior=run.phase;
    run.phase='saving';run.alert.textContent='';rv233Sound.prepare();
    if(!run.replay){
-     try{run.saving=C.claim(w);await run.saving}
+     try{run.saving=C.claim(w,run.last===c.id?run.chain+1:1);await run.saving}
      catch(e){rv233Sound.close();run.spin.style.transform='';run.phase=prior;run.alert.textContent='No se guardó el giro. Vuelve a intentarlo.';return}
      finally{run.saving=null}
    }

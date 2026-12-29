@@ -1,6 +1,7 @@
 'use strict';
 // RViw 2.32. La biblioteca es la única fuente persistente. Los diseños y reglas no se duplican en cada copia.
 const rvCards=(()=>{
+ const latestEdition=Math.max(1,...rvCatalog.map(c=>c.exp));
  const catalog=new Map(rvCatalog.map(c=>[c.id,c]));
  const uniq=arr=>[...new Set(arr)],sum=(arr,f)=>arr.reduce((a,b)=>a+f(b),0);
  const when=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d(?:$|T)/.test(s)&&Number.isFinite(Date.parse(s))?s:null;
@@ -11,10 +12,10 @@ const rvCards=(()=>{
  const year=e=>/^\d{4}$/.test(String(e.year))?Number(e.year):0;
  const today=()=>new Date().toISOString();
  const validIds=(ids,valid)=>uniq((Array.isArray(ids)?ids:[]).filter(n=>valid.has(n)));
- function empty(){return {version:1,edition:1,wins:[],log:[],favorites:[],display:[],size:'normal',order:'number',fx:'full',later:false}}
+ function empty(){return {version:1,edition:latestEdition,wins:[],log:[],favorites:[],display:[],size:'normal',order:'number',fx:'full',later:false}}
  function restore(a){
    if(a==null)return empty();
-   if(a.version!==1||a.edition>1||!Array.isArray(a.wins)||!Array.isArray(a.log))throw Error('Esta versión no puede leer el álbum. Se conserva la biblioteca anterior.');
+   if(a.version!==1||a.edition>latestEdition||!Array.isArray(a.wins)||!Array.isArray(a.log))throw Error('Esta versión no puede leer el álbum. Se conserva la biblioteca anterior.');
    const out=empty(),used=new Set(),owned=new Set();
    for(const w of a.wins){
      const c=catalog.get(w?.id);
@@ -22,7 +23,13 @@ const rvCards=(()=>{
      const k=c.kind==='A'?w.k:'*',id=c.id+'|'+k;
      if(used.has(id))continue;
      used.add(id);if(w.got)owned.add(c.id);
-     out.wins.push({id:c.id,k,at:w.at,got:w.got||null});
+     const win={id:c.id,k,at:w.at,got:w.got||null};
+     if(Object.hasOwn(w,'unlocked')){
+       if(w.unlocked!==null&&!when(w.unlocked))throw Error('Fecha de desbloqueo no válida. Revisa tu copia.');
+       win.unlocked=w.unlocked;
+     }
+     if(w.got&&Number.isSafeInteger(w.chain)&&w.chain>0)win.chain=w.chain;
+     out.wins.push(win);
    }
    out.favorites=validIds(a.favorites,owned);
    out.display=validIds(a.display,owned).slice(0,5);
@@ -32,7 +39,7 @@ const rvCards=(()=>{
      out.audio={enabled:a.audio.enabled!==false,volume:Number.isFinite(volume)?Math.max(0,Math.min(100,Math.round(volume))):32};
    }
    if(['compact','normal','large'].includes(a.size))out.size=a.size;
-   if(['number','recent','rarity','count','name'].includes(a.order))out.order=a.order;
+   if(['number','recent','rarity','count','name','unlock','discover'].includes(a.order))out.order=a.order;
    if(['full','reduced','instant'].includes(a.fx))out.fx=a.fx;
    const seen=new Set();
    for(const l of a.log){
@@ -255,15 +262,21 @@ const rvCards=(()=>{
 
 
  const token=w=>w.id+'|'+w.k;
- function earn(lib,prev,editing=null,undo=null){
+ function earn(lib,prev,editing=null,undo=null,retro=false){
    const {hits,log,progress}=assess(lib,prev,editing);
    const now=today(),ok=undo?new Set(hits.map(token)):null;
-   const wins=undo?prev.wins.filter(w=>w.got||!undo.has(token(w))||ok.has(token(w))):prev.wins;
+   let wins=undo?prev.wins.filter(w=>w.got||!undo.has(token(w))||ok.has(token(w))):prev.wins;
+   // 2.32 y 2.33 usaban 'at' para ordenar tanto registros reales como detecciones retroactivas.
+   // Solo se recupera una fecha antigua si la misma condición y ejemplar la corroboran.
+   if(retro){
+     const proof=new Map(hits.filter(h=>when(h.at)).map(h=>[token(h),h.at]));
+     wins=wins.map(w=>!Object.hasOwn(w,'unlocked')&&proof.get(token(w))===w.at?{...w,unlocked:w.at}:w);
+   }
    const seen=new Set(wins.map(token)),fresh=[];
    for(const h of hits){
      const id=token(h);if(seen.has(id))continue;
      seen.add(id);
-     fresh.push({...h,at:when(h.at)||now,got:null});
+     fresh.push({...h,at:when(h.at)||now,got:null,unlocked:when(h.at)||(retro?null:now)});
    }
    // No convertir fechas de última edición en fechas de visionado. Los empates conservan el orden del catálogo.
    fresh.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
@@ -287,7 +300,7 @@ const rvCards=(()=>{
  }
  // Copia inicial y nuevo campo de álbum en una misma transacción, sin reescribir las fichas normalizadas.
  async function boot(raw){
-   const old=state(),res=earn(store,old);
+   const old=state(),res=earn(store,old,null,null,true);
    progress=res.progress;
    if(!raw.album&&!store.entries.length&&!store.collections.length&&!store.characters.length){store.album=res.next;return}
    if(raw.album&&!res.fresh.length){store.album=res.next;return}
@@ -325,7 +338,7 @@ const rvCards=(()=>{
        options.edit(next);
      }else{
        const base=options.event?{...old,log:[...old.log,options.event]}:old;
-       report=earn(lib,base,options.flush?null:editing,options.undo);
+       report=earn(lib,base,options.flush?null:editing,options.undo,!!options.retro);
        next=report.next;
        if(options.flush&&!report.fresh.length){progress=report.progress;return}
      }
@@ -345,11 +358,11 @@ const rvCards=(()=>{
    saveStore({flush:true}).catch(()=>{dirty=true;toast('No se pudieron actualizar los cromos. Vuelve a intentarlo.')});
  }
  function update(edit){return saveStore({edit})}
- function claim(w){
+ function claim(w,chain=1){
    return update(a=>{
      const pos=a.wins.findIndex(v=>!v.got);
      if(pos<0||token(a.wins[pos])!==token(w))throw Error('Esta carta ya se recogió.');
-     a.wins=a.wins.slice();a.wins[pos]={...w,got:today()};
+     a.wins=a.wins.slice();a.wins[pos]={...a.wins[pos],got:today(),chain};
      a.later=false;
    });
  }

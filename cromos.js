@@ -106,6 +106,7 @@ const rvCards=(()=>{
      for(const [code,q] of [['twice',2],['ten',10],['twentyfive',25],['fifty',50]]){
        high(code,n);if(n>=q)put(code,k,dates.length===n?dates[q-1]:null);
      }
+     if(globalThis.rv3?.live()&&e.firstImpression)continue;
      if(hasScore(e)&&scoreTone(e.rating)==='orange'&&n>=5)put('guilty',k);
      if(hasScore(e)&&e.rating<4&&n>=3)put('tenbad',k);
      if(e.runtime>=180&&n>=3)put('endurance',k);
@@ -118,15 +119,17 @@ const rvCards=(()=>{
    }
    const runs=movieEvents.map((v,i)=>{
      // Una fecha sin hora ni orden fiable no puede unir dos rachas.
+     if(globalThis.rv3?.live()&&v.first)return null;
      if(v.at.length===10||[movieEvents[i-1],movieEvents[i+1]].some(x=>x&&Date.parse(x.at)===Date.parse(v.at)))return null;
      if(!dated&&!v.snapshot)return null;
      return v;
    });
+   const eligible=globalThis.rv3?.live()?films.filter(e=>!e.firstImpression):films;
    const genres=movies.map(e=>index.get(e.id).genres);
    for(const [id,names] of Object.entries(movieGenres))stat[id]=genres.filter(a=>a.some(x=>names.includes(x))).length;
    const yr=movies.map(year).filter(Boolean);
-   Object.assign(stat,{movies:movies.length,rated:rated.length,elite:films.filter(e=>scoreTone(e.rating)==='lavender').length,
-    bad:films.filter(e=>e.rating<4).length,range:uniq(rated.map(e=>scoreTone(e.rating))).length,halves:rated.filter(e=>e.rating%1===.5).length,
+   Object.assign(stat,{movies:movies.length,rated:rated.length,elite:eligible.filter(e=>scoreTone(e.rating)==='lavender').length,
+    bad:eligible.filter(e=>e.rating<4).length,range:uniq(rated.map(e=>scoreTone(e.rating))).length,halves:rated.filter(e=>e.rating%1===.5).length,
     steps:uniq(rated.filter(e=>Number.isInteger(e.rating)).map(e=>e.rating)).length,plays:sum(entries,rv210ViewingCount),
     repeats:entries.filter(e=>e.watchCount>=2).length,double:+!!times.double,triple:+!!times.triple,
     genres:uniq(genres.flat()).length,hybrids:genres.filter(x=>x.length>=4).length,
@@ -158,6 +161,7 @@ const rvCards=(()=>{
        if(r===5.5&&v===5)put('mirror',k);
        if(r===9.5)put('almost',k);
      }
+     if(globalThis.rv3?.live()&&e.firstImpression)continue;
      if(v===5&&r<=6)put('low',k);
      if(e.type==='movie'){
        if(e.runtime>0&&e.runtime<60)put('small',k);
@@ -181,7 +185,7 @@ const rvCards=(()=>{
    const actors=new Map();
    for(const c of chars){
      const k='c:'+c.id,appearances=uniq([...(c.appearances||[]),...(c.interpretations||[]).map(x=>x.entryId)]).filter(id=>works.has(id)).length;
-     const vis=rv214CharacterVis(c);
+     const vis=globalThis.rv3?.live()?Math.max(0,...rv3.effective(c)):rv214CharacterVis(c);
      if(vis>10)put('sublime',k);
      if(vis===20)put('summit',k);
      if(appearances>=3)put('shared',k);
@@ -199,7 +203,7 @@ const rvCards=(()=>{
        if(row.total>0)advance('complete',row.count,row.total);
        if(row.total>0&&row.count===row.total){
          put('complete',k);
-         if(row.count>=5&&row.average===10)put('allten',k);
+         if(!(globalThis.rv3?.live()&&row.firstImpression)&&row.count>=5&&row.average===10)put('allten',k);
        }
        const a=row.notes[1]?.rating,b=row.notes[row.total]?.rating;
        if(a!=null&&b!=null&&row.total>1&&b-a>=3)put('strongfinish',k);
@@ -327,10 +331,11 @@ const rvCards=(()=>{
    store.album=res.next;
  }
  function persist(write,options={}){
-   const lib=store,editing=UI.detailEdit&&UI.detail?.id||null;
+   const lib=store,editing=globalThis.rv3?rv3.editing(options):UI.detailEdit&&UI.detail?.id||null;
    if(editing&&!options.edit&&!options.flush)dirty=true;
    const task=async()=>{
      if(lib!==store)throw Error('Se cambió de biblioteca.');
+     if(globalThis.rv3)return rv3.persist(lib,write,options,editing,earn,r=>{progress=r});
      const old=lib.album||empty();
      let next=old,report;
      if(options.edit){
@@ -353,7 +358,7 @@ const rvCards=(()=>{
    return done;
  }
  function flush(){
-   if(!dirty)return;
+   if(!dirty&&!store.archive?.draft)return;
    dirty=false;
    saveStore({flush:true}).catch(()=>{dirty=true;toast('No se pudieron actualizar los cromos. Vuelve a intentarlo.')});
  }
@@ -417,7 +422,7 @@ const rvCards=(()=>{
    undo={lib:store,e,at,prior,added:new Set(fresh.map(token)),updated:e.updatedAt};
    refresh(e);message(e);
  }
- return {catalog,state,pending,counts,restore,boot,persist,flush,claim,update,watch,assess,earn,snapshot,empty,
+ return {catalog,state,pending,counts,restore,boot,persist,idle:()=>queue,progressInit:r=>{progress=r},flush,claim,update,watch,assess,earn,snapshot,empty,
    progress:id=>progress[id],busy:()=>viewBusy||!!(undo&&undo.lib===store)};
 })();
 globalThis.rvCards=rvCards;

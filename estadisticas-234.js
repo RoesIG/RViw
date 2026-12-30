@@ -1,7 +1,7 @@
 'use strict';
 const rv234Stats=(()=>{
  const P=rv234Profile,{sum,unique,day,group}=P;
- const tabs={summary:['Resumen','stats'],profile:['Perfil','compass'],scores:['Valoraciones','star'],honor:['Reconocimientos','award'],activity:['Actividad','clock'],cards:['Coleccionables','layers']};
+ const tabs={summary:['Resumen','stats'],profile:['Perfil','compass'],scores:['Valoraciones','star'],honor:['Reconocimientos','award'],activity:['Actividad','clock'],cards:['Coleccionables','layers'],...(globalThis.rvHistoria?{history:['Archivo histórico','clock']}:{})};
  const s={tab:'summary',period:'all',month:localDate().slice(0,7),year:localDate().slice(0,4),from:'',to:'',calendar:'',edition:'',rarity:'',unit:'design',series:'unlock',channel:'all'};
  let loading=null,message='',picks=[],lastData=null;
  const num=rv29Num,section=rv29Section,empty=rv29Empty,metric=rv29Metric,wide='rv29-stat-wide';
@@ -145,7 +145,7 @@ const rv234Stats=(()=>{
      const shown=new Set([...(c.appearances||[]),...(c.interpretations||[]).map(x=>x.entryId),...(c.screenCredits||[]).map(x=>x.entryId),...highlights.map(e=>e.id)]);
      const works=[...shown].map(id=>ids.get(id)).filter(Boolean);
      if(!(d.all&&d.type==='all'||works.length))continue;
-     const vis=rv214CharacterVis(c),row={id:c.id,name:c.name,photo:c,vis,star:c.starred,...rvCounts(vis)};
+     const vis=rv214CharacterVis(c),row={id:c.id,name:c.name,photo:c,vis,star:c.starred,...(globalThis.rv3?.live()?rv3.values(c):rvCounts(vis))};
      add(rv228GlobalQuality(c),row,quality);
      for(const q of c.workQualities||[])if(ids.has(q.entryId))add(q,row,local);
      if(works.length)people.push({name:c.name,items:works,n:works.length,highlights})
@@ -223,6 +223,7 @@ const rv234Stats=(()=>{
     ${scoreHistory(d)}</div>`
  }
  function calendar(rows){
+   if(globalThis.rvChronicle?.layer())return rvChronicle.calendar(s);
    const days=group(rows,x=>x.day),years=[...new Set(rows.map(x=>x.day.slice(0,4)))].sort().reverse();
    if(!years.length)return empty('Cuando registres una película, serie o capítulo, verás aquí los días con actividad.');
    if(!years.includes(s.calendar))s.calendar=years[0];
@@ -265,7 +266,7 @@ const rv234Stats=(()=>{
    return `<div class="v34-tools">${d.type==='movie'?'':option('channel',[['all','Todo'],['general','Generales'],['episode','Capítulos']])}
    <button class="btn small outline" ${d.all&&s.channel==='all'?'data-34-log':pick(()=>logRows('Historial del período',items))}>Abrir historial</button></div>
    <div class="v34-insights">${[['Días activos',days.size,'con fecha'],['Mejor racha',streak(items),streak(items)===1?'día':'días seguidos'],['Maratones',marathons.length,'días con 3 o más registros']].map(([t,n,sub])=>`<div><small>${t}</small><b>${num(n)}</b><span>${sub}</span></div>`).join('')}</div>
-   <div class="rv29-stat-grid">${section('Calendario de visualización',calendar(items),wide)}
+   <div class="rv29-stat-grid">${section('Calendario de visualización',(globalThis.rvChronicle?.selector()||'')+calendar(items),wide)}
    ${section('Evolución de la actividad',plot(items,{title:'registros',open:x=>logRows(x.label,x.items)}),wide)}
    ${section('Actividad por mes',rankList(months,x=>unique(x.rows.map(r=>r.e)).length+' obras distintas',x=>pick(()=>logRows(x.name,x.rows))))}
    ${section('Repeticiones y maratones',lines(line('Registros con fecha',num(items.length))+link('Repeticiones',num(repeats.length),pick(()=>logRows('Repeticiones',repeats)))+line('Frecuencia',total?rv29Pct(repeats.length,total)+' %':'—')+(d.missing&&s.channel!=='episode'?line('Generales sin fecha',num(d.missing)):''))+
@@ -319,7 +320,7 @@ const rv234Stats=(()=>{
    rv29Stats.groups.clear();rv29Stats.serial=0;picks=[];
    const bar=`<nav class="v34-tabs" aria-label="Secciones de estadísticas">${Object.entries(tabs).map(([key,[label,icon]])=>`<button data-34-switch="tab" data-value="${key}" aria-pressed="${s.tab===key}">${svg(icon,17)}${label}</button>`).join('')}</nav>`;
    let body;
-   if(s.tab==='cards')body=cards();
+   if(s.tab==='history')body=rvChronicle.page();else if(s.tab==='cards')body=cards();
    else{
     const d=data();
     body=`<div class="v34-tools">${option('type',[['all','Todo'],['movie','Películas'],['tv','Series']])}${period()}</div>`+
@@ -368,6 +369,6 @@ const rv234Stats=(()=>{
    else if(b.hasAttribute('data-34-cancel'))loading?.abort();
    else if(b.hasAttribute('data-34-log'))rv210OpenViewings(rv29Stats.type);
  });
- return {render:renderPage,route,collection,data,streak};
+ return {render:renderPage,route,collection,data,streak,archive(){s.tab='history';setPage('estadisticas')}};
 })();
 globalThis.rv234Stats=rv234Stats;

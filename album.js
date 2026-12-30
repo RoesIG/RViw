@@ -36,7 +36,7 @@ const rvAlbum=(()=>{
  }
  const oldHonor=renderHonor,oldSettings=renderSettings;
  renderHonor=function(){
-   if(active)return album();
+   if(active)return globalThis.rvVitrine?rvVitrine.hub(album):album();
    const html=oldHonor();
    return rvHonor.gallery?html:html.replace('</div></section>',()=>'</div>'+link()+'</section>');
  };
@@ -102,7 +102,7 @@ const rvAlbum=(()=>{
    ${select('size','Tamaño',{normal:'Normal',compact:'Compacto',large:'Grande'},true)}</div>
    <div id="rc-results">${results()}</div></section>`;
  }
- function leave(){active=false}
+ function leave(){active=false;globalThis.rvVitrine?.leave()}
  function openAlbum(){
    if(UI.page!=='honor')setPage('honor');
    Object.assign(rvHonor,{gallery:'',piece:null});
@@ -182,14 +182,14 @@ const rvAlbum=(()=>{
      item.setAttribute('aria-label',`Recoger cromos · ${n} pendientes`);item.title=`Recoger cromos · ${n} pendientes`;
      item.querySelector('b').textContent=n;
    }else item?.remove();
-   if(!n||C.state().later||closing||dialog||UI.page!=='inicio'||C.busy())return;
+   if(!n||C.state().later||closing||dialog||UI.page!=='inicio'||C.busy()||store.archive?.draft)return;
    delay=setTimeout(()=>{
      if(!dialog&&!closing&&!document.hidden&&UI.page==='inicio'&&!UI.detail&&!C.state().later&&!C.busy()&&C.pending().length&&
        $('#modal-layer').hidden&&!$('.menu-open,dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]'))show();
    },680);
  }
  function show(replay=null){
-   if(dialog||!replay&&!C.pending().length)return;
+   if(dialog||!replay&&!C.pending().length||store.archive?.draft)return;
    const el=create('show',replay?'Repetir revelación':'Recoger cromos');
    stage={el,replay,phase:'ready',chain:0,last:null};
    el.innerHTML=`<div class="rc-show-bg" data-outside>
@@ -367,9 +367,9 @@ const rvAlbum=(()=>{
  });
  window.addEventListener('keydown',e=>{
    if(dialog&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismiss()}
-   else if(active&&e.key==='Escape'&&$('#modal-layer').hidden&&!e.target.matches('input,select')){leave();render();window.scrollTo(0,0)}
+   else if(active&&e.key==='Escape'&&!document.querySelector('.h3-dialog[open],.h3-cinema[open]')&&$('#modal-layer').hidden&&!e.target.matches('input,select')){leave();render();window.scrollTo(0,0)}
  },true);
- return {wake,leave,stats,record};
+ return {wake,leave,stats,record,openAlbum};
 })();
 globalThis.rvAlbum=rvAlbum;
 

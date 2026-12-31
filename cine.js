@@ -1,12 +1,12 @@
 'use strict';
 // RViw 3.1 · La composición visual se deriva de la ficha. Nunca modifica su puntuación.
 globalThis.rvCinema=(()=>{
- const version='3.1';
+ const version='3.2';
  const prefs=(lib=store)=>lib.archive?.prefs?.cine||{};
  const on=()=>prefs().mode!=='classic';
  const intensity=()=>prefs().intensity??70;
  const active=()=>on()&&intensity()>0;
- const key=(kind,id)=>(kind==='collection'?'c:':kind==='actor'?'a:':'w:')+id;
+ const key=(kind,id)=>(kind==='collection'?'c:':kind==='actor'?'a:':kind==='character'?'p:':'w:')+id;
  const item=(kind,id)=>prefs().items?.[key(kind,id)]||{};
  function fallback(kind,id){
   if(id==null)return '';
@@ -41,7 +41,10 @@ globalThis.rvCinema=(()=>{
   const check=b=>{if(!b)throw Error('Los ajustes de apariencia de la copia están incompletos. Se mantiene la biblioteca actual.')};
   check(isObject(p)&&['classic','cinema'].includes(p.mode)&&Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=100&&isObject(p.items));
   for(const [k,x] of Object.entries(p.items)){
-   check(/^[cwa]:./.test(k)&&isObject(x));
+   check(/^[cwap]:./.test(k)&&isObject(x));
+   if(x.tint!=null)check(/^#[0-9a-f]{6}$/i.test(x.tint));
+   if(x.finish!=null)check(['classic','matte','metal','auto'].includes(x.finish));
+   if(x.ambience!=null)check(typeof x.ambience==='boolean');
    for(const f of ['back','logo','original'])if(x[f])check((image(x[f].url)||f==='original'&&x[f].url==='')&&(!x[f].view||isObject(x[f].view)));
    if(x.links)check(Array.isArray(x.links)&&x.links.every(l=>l&&validId(l.id)&&typeof l.name==='string'&&(!l.back||image(l.back))&&(!l.cover||image(l.cover))));
   }
@@ -86,7 +89,7 @@ globalThis.rvCinema=(()=>{
  }
  const landscape='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3"/><circle cx="8" cy="9.2" r="1.65"/><path d="m3 17 4-3 3.5 2.5 5.5-6 5.5 6"/></svg>';
  function button(kind,id,mini=false){
-  const label=kind==='actor'?'Retrato':kind==='collection'?'Imágenes y sagas':'Imágenes';
+  const label=kind==='character'?'Fondo del Top':kind==='actor'?'Retrato':kind==='collection'?'Imágenes y sagas':'Imágenes';
   return `<button type="button" class="btn small outline cv-open ${mini?'cv-mini':''}" data-cv-open="${kind}" data-cv-id="${esc(id)}" title="${label}" aria-label="${label}">${landscape}${mini?'':label}</button>`;
  }
  // Caché corta, acotada y volátil. Nunca se exportan resultados de búsquedas ni credenciales.
@@ -156,6 +159,7 @@ globalThis.rvCinema=(()=>{
   return {e,c,a,v,role,ep,stamp:[role,id,e?.id,ep?.season,ep?.episode,epoch].join('|')};
  }
  function layer(role,id){
+  if((role==='album'||role==='quick')&&item('collection',id).ambience===false)return '';
   return active()?`<span aria-hidden="true" class="cv-layer cv-${role}" data-cv-layer="${role}" data-cv-key="${esc(id)}"></span>`:'';
  }
  function sample(im){
@@ -281,6 +285,7 @@ globalThis.rvCinema=(()=>{
    if(observer)observer.observe(el);else paint(el,context(el));
   }
   tracked=next;
+  globalThis.rvIdentity?.sync();
  }
  let defer;
  function turn(){
@@ -295,5 +300,5 @@ globalThis.rvCinema=(()=>{
   clearQuick(q);
   if(active()){q.insertAdjacentHTML('afterbegin',layer('quick',c.id));sync()}
  }
- return {version,fallback,forget,prefs,on,active,intensity,key,item,validId,connected,image,url,view,validate,write,vis,button,landscape,request,images,reset,ranked,members,collectionSource,load,frame,layer,sync,turn,quick,clearQuick};
+ return {version,sample,fallback,forget,prefs,on,active,intensity,key,item,validId,connected,image,url,view,validate,write,vis,button,landscape,request,images,reset,ranked,members,collectionSource,load,frame,layer,sync,turn,quick,clearQuick};
 })();

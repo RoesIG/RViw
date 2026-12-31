@@ -1,4 +1,5 @@
 'use strict';
+globalThis.rv32History=true;
 const rvChronicle=(()=>{
  const A=rv3,V=rvVitrine,H=rvHistoria,e=esc;
  const h=()=>store.archive;
@@ -124,7 +125,7 @@ const rvChronicle=(()=>{
    return {n:item?.[1],score:(item?.[2]||0)+' Vis'};
   }
   const r=q.rows[k];
-  return {n:r?.n,score:!r?'—':r.s!=null?decimal(r.s)+' · '+r.b+' Vis'+(r.p?' · Primera impresión':'')+(r.manual==null?' · Promedio':''):r.total+' ponderados · '+r.count+' apar.'};
+  return {n:r?.n,tone:r?.s!=null?"id32-note score-tone-"+scoreTone(r.s):"",score:!r?'—':r.s!=null?decimal(r.s)+' · '+r.b+' Vis'+(r.p?' · Primera impresión':'')+(r.manual==null?' · Promedio':''):r.total+' ponderados · '+r.count+' apar.'};
  }
  function top(compare){
   const g=s.g,t1=stop(s.from||day(h().start)),t2=stop(s.to);
@@ -133,7 +134,7 @@ const rvChronicle=(()=>{
   if(compare&&t1>t2)return empty('Elige la fecha más antigua primero.');
   return `<div class="h3-list">${keys.slice(0,s.limit).map(k=>{
     const i=last.indexOf(k)+1,j=old.indexOf(k)+1,prev=row(a,k,g),next=row(b,k,g);
-    return `<div><strong>${pos(i)}</strong><span>${stat(k,next.n||prev.n)}<small>${e(next.score)}</small></span>${compare?`<span class="h3-shift">${pos(j)} → ${pos(i)}<small>${e(prev.score)}</small></span>`:''}</div>`;
+    return `<div><strong>${pos(i)}</strong><span>${stat(k,next.n||prev.n)}<small class="${next.tone||''}">${e(next.score)}</small></span>${compare?`<span class="h3-shift">${pos(j)} → ${pos(i)}<small class="${prev.tone||''}">${e(prev.score)}</small></span>`:''}</div>`;
    }).join('')||empty('Este Top aún no tenía puestos en esa fecha.')}</div>`+more(keys.length);
  }
  function current(){const last=h().last,now=Date.now();return H.compute(h(),A.isBlocked()||now>last+180*H.DAY?last:Math.max(last,now),A.info())}

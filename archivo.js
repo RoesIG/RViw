@@ -409,7 +409,7 @@ const rv3=(()=>{
    }).catch(()=>{});
   }
  }
- function download(raw,name='RViw_Biblioteca_3.1'){
+ function download(raw,name='RViw_Biblioteca_3.2'){
   const data={...raw,settings:{demo:false}};
   const content=JSON.stringify(data);
   // El sello detecta copias truncadas o modificadas, no autentica al autor.
@@ -463,3 +463,4 @@ const rv3=(()=>{
    update,info,download,restore,verify,validate,commit,token,event,signature,isBlocked:()=>blocked,cachePhotos,tick};
 })();
 globalThis.rv3=rv3;
+globalThis.rv32Backup=true;

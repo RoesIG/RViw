@@ -9,7 +9,7 @@ globalThis.rvMedia=(()=>{
  const act=(id,text,cls='outline',attr='')=>`<button type="button" class="btn small ${cls}" data-cv-act="${id}" ${attr}>${text}</button>`;
  const icon=(name,size=16)=>svg(name,size);
  const titleOf=obj=>obj.title||obj.name;
- const fields={poster:'Portada',back:'Fondo',logo:'Logotipo',cover:'Portada',profile:'Retrato',links:'Sagas de TMDB'};
+ const fields={poster:'Portada',back:'Fondo',logo:'Logotipo',cover:'Portada',profile:'Retrato',links:'Sagas de TMDB',design:'Acabado'};
  const previousSettings=renderSettings;
  renderSettings=function(){
   const last=rv210Recent(store.entries)[0]||store.entries.find(e=>e.poster);
@@ -19,7 +19,7 @@ globalThis.rvMedia=(()=>{
      <div class="cv-modes" role="group" aria-label="Aspecto de RViw">
      ${['cinema','classic'].map((m,i)=>`<button type="button" class="cv-choice" data-cv-mode="${m}" aria-pressed="${C.on()===!i}">
       <span class="cv-example" aria-hidden="true"><img src="${esc(posterURL)}" alt=""><i></i></span>
-      <span>${i?'Clásica':'Cinematográfica'}<small>RViw ${i?'3.0':'3.1'}</small></span><span class="cv-check">${icon('check',15)}</span></button>`).join('')}</div>
+      <span>${i?'Modo clásico':'Cinematográfica'}<small>RViw ${i?'3.0':'3.2'}</small></span><span class="cv-check">${icon('check',15)}</span></button>`).join('')}</div>
     <p class="small-text" id="cv-mode-note">${modeNote()}</p></div>
     <div class="cv-config"><div class="cv-level"><label for="cv-level">Intensidad del fondo</label><output for="cv-level">${C.intensity()} %</output></div>
     <input id="cv-level" type="range" min="0" max="100" step="5" value="${C.intensity()}" ${C.on()?'':'disabled'}>
@@ -28,7 +28,7 @@ globalThis.rvMedia=(()=>{
    </section>`+previousSettings();
  };
  function modeNote(){
-  return C.on()?'Fondos en Inicio, fichas puntuadas y álbumes. Ajusta cada imagen desde su ficha.':'Composición de la 3.0. Las imágenes que elegiste siguen guardadas.';
+  return C.on()?'Fondos en Inicio, fichas, Tops y álbumes. Ajusta cada imagen desde su ficha.':'Composición de la 3.0. Las imágenes que elegiste siguen guardadas.';
  }
  let saving=false;
  async function preference(delta){
@@ -69,20 +69,22 @@ globalThis.rvMedia=(()=>{
  }
  const hint=s=>!C.active()||s.tab==='logo'&&C.prefs().logos===false?'Esa imagen está oculta con tu configuración actual.':'';
  function open(kind,id){
-  const obj=kind==='actor'?rvActor(id):kind==='collection'?collectionById(id):byId(id);
+  const character=kind==='character';
+  const obj=character?characterById(id):kind==='actor'?rvActor(id):kind==='collection'?collectionById(id):byId(id);
   if(!obj||session)return;
   const album=kind==='collection',actor=kind==='actor';
-  const s=begin(kind,titleOf(obj),album?'Imágenes y sagas':actor?'Retrato del intérprete':'Imágenes de la ficha');
+  const s=begin(kind,titleOf(obj),character?'Fondo del Top de personajes':album?'Imágenes y sagas':actor?'Retrato del intérprete':'Imágenes de la ficha');
   const primary=actor?'profile':album?'cover':'poster';
   const data=C.item(kind,id);
   const cover={url:(album?obj.cover:obj.poster)||'',view:album?collectionCoverView(obj):posterView(obj)};
   if(actor)cover.inherit=!store.actorMeta?.some(a=>a.id===id&&a.poster);
   if(kind==='work')cover.customized=!!obj.posterCustomized;
   const defaults={...data,links:(data.links||[]).map(l=>({...l}))};
-  Object.assign(s,{id,obj,album,actor,primary,tab:primary,cover,original:cover,data:defaults,lookups:new Map(),
-   tabs:actor?['profile']:album?['cover','back','links']:['poster','back','logo'],
+  Object.assign(s,{id,obj,album,actor,character,primary,tab:character?'back':primary,cover,original:cover,data:defaults,lookups:new Map(),
+   tabs:character?['back']:actor?['profile']:album?['cover','back','design','links']:['poster','back','logo'],
    source:'',sagas:new Map(),files:[],limit:18,changed:false,results:[],serial:0});
   if(album)s.works=C.members(obj);
+  if(character)s.works=rvIdentity.works(obj);
   shell(s);
   if(album&&C.connected())for(const link of defaults.links.slice(0,3))details(s,link.id).catch(()=>{});
  }
@@ -90,7 +92,7 @@ globalThis.rvMedia=(()=>{
   find('.cv-body').innerHTML=`${s.tabs.length>1?`<div class="cv-tabs" role="group" aria-label="Apartados">${s.tabs.map(f=>act('tab',fields[f]+(f==='links'&&s.data.links.length?' · '+s.data.links.length:''),'ghost',`data-field="${f}" aria-pressed="${s.tab===f}"`)).join('')}</div>`:''}<div class="cv-content"></div>`;
   find('.cv-body').scrollTop=0;
   s.serial++;
-  if(s.tab==='links')linkPanel(s);else gallery(s);
+  if(s.tab==='links')linkPanel(s);else if(s.tab==='design')rvIdentity.design(s,sheet,dirty);else gallery(s);
  }
  function current(s){
   if(s.tab===s.primary)return s.cover;
@@ -99,9 +101,9 @@ globalThis.rvMedia=(()=>{
  }
  function gallery(s){
   const f=s.tab,wide=f==='back',logo=f==='logo',isMain=f===s.primary;
-  s.automatic=wide?{url:s.album?C.collectionSource(s.obj,s.data):s.obj.backdrop}:null;
+  s.automatic=wide?{url:s.album?C.collectionSource(s.obj,s.data):s.character?rvIdentity.charImage(s.obj,true)?.url:s.obj.backdrop}:null;
   s.files=[];s.limit=18;
-  const sources=s.album?[...s.data.links.map(l=>['c:'+l.id,'Saga · '+l.name]),...s.works.filter(e=>C.validId(e.tmdbId)||e.poster||e.backdrop||C.item('work',e.id).back).map(e=>['w:'+e.id,'Obra · '+e.title])]:[];
+  const sources=s.album||s.character?[...s.data.links.map(l=>['c:'+l.id,'Saga · '+l.name]),...s.works.filter(e=>C.validId(e.tmdbId)||e.poster||e.backdrop||C.item('work',e.id).back).map(e=>['w:'+e.id,'Obra · '+e.title])]:[];
   if(!sources.some(([x])=>x===s.source))s.source=sources[0]?.[0]||'';
   find('.cv-content').innerHTML=`<div class="cv-workbench">
    <section class="cv-left"><div class="cv-stage ${wide?'cv-wide':logo?'cv-mark':''}"></div>
@@ -110,9 +112,9 @@ globalThis.rvMedia=(()=>{
    </section>
    <section class="cv-browser"><div class="cv-tools">${act('upload',C.landscape+' Cargar imagen','outline')}<input type="file" accept="image/png,image/jpeg,image/webp" hidden id="cv-file">
    ${act('auto',isMain?'Restaurar original':'Automático','ghost')}${logo?act('text','Solo título','ghost'):''}</div>
-   ${s.album?`<div class="cv-source">${sources.length?`<select id="cv-source" aria-label="Origen de las imágenes">${sources.map(([k,t])=>`<option value="${esc(k)}" ${k===s.source?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}${act('sagas',s.data.links.length?'Ver sagas':'Vincular saga')}</div>`:''}
+   ${s.album||s.character?`<div class="cv-source">${sources.length?`<select id="cv-source" aria-label="Origen de las imágenes">${sources.map(([k,t])=>`<option value="${esc(k)}" ${k===s.source?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}${s.album?act('sagas',s.data.links.length?'Ver sagas':'Vincular saga'):''}</div>`:''}
    <div class="cv-caption" role="status"></div><div class="cv-tiles ${wide||logo?'cv-land':''}"></div>
-   <p class="small-text cv-tip">${esc(!isMain&&hint(s)|| (s.album?'Vincular deja intactos el nombre, las portadas elegidas y el orden de tus obras.':s.actor?'El retrato se aplica al actor. Tus personajes y las imágenes de Legado se conservan.':wide?'Al elegir un fondo fijo también se usará en Inicio, incluso al ver nuevos capítulos.':logo?'Si falta un logotipo legible, la ficha muestra el título escrito.':'El encuadre se conserva en la biblioteca y en las fichas.'))}</p>
+   <p class="small-text cv-tip">${esc(!isMain&&hint(s)|| (s.character?'Automático usa la obra de su interpretación más valorada. Este fondo es independiente de sus retratos.':s.album?'Vincular deja intactos el nombre, las portadas elegidas y el orden de tus obras.':s.actor?'El retrato se aplica al actor. Tus personajes y las imágenes de Legado se conservan.':wide?'Al elegir un fondo fijo también se usará en Inicio, incluso al ver nuevos capítulos.':logo?'Si falta un logotipo legible, la ficha muestra el título escrito.':'El encuadre se conserva en la biblioteca y en las fichas.'))}</p>
    </section></div>`;
   preview(s);populate(s);
  }
@@ -166,14 +168,14 @@ globalThis.rvMedia=(()=>{
   const serial=++s.serial,f=s.tab;
   const valid=()=>s===session&&s.serial===serial;
   const src=s.source,stillHere=()=>!s.ctrl.signal.aborted&&valid();
-  const obj=s.album?s.works.find(e=>'w:'+e.id===src):s.obj;
+  const obj=s.album||s.character?s.works.find(e=>'w:'+e.id===src):s.obj;
   const saga=s.album?s.data.links.find(x=>'c:'+x.id===src):null;
   const person=s.actor&&/^tmdb:\d+$/.test(s.id)?Number(s.id.slice(5)):null;
-  const saved=saga?saga[f]:s.album&&obj?(f==='cover'?obj.poster:C.item('work',obj.id).back?.url||obj.backdrop):'';
+  const saved=saga?saga[f]:(s.album||s.character)&&obj?(f==='cover'?obj.poster:C.item('work',obj.id).back?.url||obj.backdrop):'';
   let files=C.image(saved)?[{url:saved,label:'Principal'}]:[];
   s.files=files;
   if(!C.connected()||!saga&&!person&&!C.validId(obj?.tmdbId)){
-   thumbs(s,!C.connected()?'Puedes cargar un archivo. Para ver la galería, conecta TMDB en Ajustes.':s.album?'Elige una obra o vincula una saga.':'Puedes usar una imagen propia para esta ficha manual.');
+   thumbs(s,!C.connected()?'Puedes cargar un archivo. Para ver la galería, conecta TMDB en Ajustes.':s.character?'Puedes cargar tu propio fondo.':s.album?'Elige una obra o vincula una saga.':'Puedes usar una imagen propia para esta ficha manual.');
    return;
   }
   thumbs(s,'Buscando imágenes en TMDB…');
@@ -193,7 +195,7 @@ globalThis.rvMedia=(()=>{
    if(!stillHere())return;
    const list=C.ranked(data,f);
    const auto=C.ranked(data,f,true).find(i=>f!=='logo'||['es',null].includes(i.iso_639_1)||obj?.title===obj?.originalTitle);
-   if(!s.album&&auto&&['back','logo'].includes(f))s.automatic=auto;
+   if(!s.album&&!s.character&&auto&&['back','logo'].includes(f))s.automatic=auto;
    if(!s.album&&f==='back'&&s.obj.type==='tv'){
     const ep=rv233Activity(s.obj);
     if(ep?.episode){
@@ -335,7 +337,7 @@ globalThis.rvMedia=(()=>{
  function prepare(s,lib){
   const {id,kind,data,album,actor}=s;
   if(lib!==s.lib)throw Error('La biblioteca ha cambiado. Abre de nuevo la ficha.');
-  const found=actor?rvActor(id):album?collectionById(id):byId(id);
+  const found=s.character?characterById(id):actor?rvActor(id):album?collectionById(id):byId(id);
   if(!found||!actor&&found!==s.obj)throw Error('La ficha ya no está disponible.');
   const update={};
   {
@@ -363,7 +365,8 @@ globalThis.rvMedia=(()=>{
    if(s.kind==='work'&&UI.posterEditor&&s.coverChanged){UI.posterEditor=false;UI.posterDraft=null}
    const content=$('#modal-layer .modal'),top=content?.scrollTop;
    render();
-   if(s.actor)rvActorProfile(s.id);
+   if(s.character)renderCharacterProfile(s.id);
+   else if(s.actor)rvActorProfile(s.id);
    else if(s.kind==='work'&&UI.detail?.id===s.id)renderDetailModal();
    const next=$('#modal-layer .modal');if(top&&next)next.scrollTop=top;
    toast(meta?'Metadatos actualizados. Se guardó una copia previa.':'Imágenes guardadas.');
@@ -546,5 +549,5 @@ globalThis.rvMedia=(()=>{
   if(session&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
  },true);
  sheet.addEventListener('keydown',e=>e.stopPropagation());
- return {version:'3.1',diff,open};
+ return {version:'3.2',diff,open};
 })();

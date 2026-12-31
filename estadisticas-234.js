@@ -1,4 +1,5 @@
 'use strict';
+globalThis.rv32Stats=true;
 const rv234Stats=(()=>{
  const P=rv234Profile,{sum,unique,day,group}=P;
  const tabs={summary:['Resumen','stats'],profile:['Perfil','compass'],scores:['Valoraciones','star'],honor:['Reconocimientos','award'],activity:['Actividad','clock'],cards:['Coleccionables','layers'],...(globalThis.rvHistoria?{history:['Archivo histórico','clock']}:{})};
@@ -42,10 +43,10 @@ const rv234Stats=(()=>{
    return lastData={signature,entries,watched,scores,active,logged,waiting:all?source.waiting:[],all,events,sessions,episodes,count,missing:count-sessions.length,type}
  }
  const marks=rows=>unique(rows,x=>JSON.stringify([x.e.id,x.season,x.episode])).length;
- function hero(head,main,label,sub,side,amount,caption,ratio){
+ function hero(head,main,label,sub,side,amount,caption,ratio,grade=null){
   const width=Math.max(0,Math.min(100,ratio||0));
   return `<header class="v34-hero"><div><span class="eyebrow">${esc(head)}</span><div class="v34-value"><b>${esc(main)}</b> ${esc(label)}</div>
-    <p>${esc(sub)}</p></div><div class="v34-orbit" style="--arc:${width}%"><div><span>${side}</span><strong>${esc(amount)}</strong><small>${esc(caption)}</small></div></div></header>`
+    <p>${esc(sub)}</p></div><div class="v34-orbit ${grade!=null?`id32-orbit score-tone-${scoreTone(grade)}`:''}" style="--arc:${width}%"><div><span>${side}</span><strong>${esc(amount)}</strong><small>${esc(caption)}</small></div></div></header>`
  }
  function summary(d){
   const {entries,watched,scores,count,waiting,logged,episodes,active,type,all}=d;
@@ -67,8 +68,8 @@ const rv234Stats=(()=>{
    ...(all?[metric('Pendientes',num(waiting.length),'clock',waiting)]:[])
   ];
   return hero('Tu actividad en RViw',num(logged.length),logged.length===1?'obra con registro':'obras con registro',
-    num(count)+(count===1?' reproducción general':' reproducciones generales')+(type==='movie'?'':' · '+num(episodes.length)+(episodes.length===1?' visualización de capítulo':' visualizaciones de capítulos')),'Nota media',rv231Exact(mean),num(scores.length)+(scores.length===1?' nota':' notas'),mean*10)+
-    `<div class="v34-metrics" style="--cells:${stats.length}">${stats.join('')}</div><div class="rv29-stat-grid">`+
+    num(count)+(count===1?' reproducción general':' reproducciones generales')+(type==='movie'?'':' · '+num(episodes.length)+(episodes.length===1?' visualización de capítulo':' visualizaciones de capítulos')),'Nota media',rv231Exact(mean),num(scores.length)+(scores.length===1?' nota':' notas'),mean*10,mean)+
+    `<div class="v34-metrics" style="--cells:${stats.length}">${stats.join('')}</div>${globalThis.rvIdentity?.spectrum(scores)||''}<div class="rv29-stat-grid">`+
     section('Biblioteca y colecciones',lines(
      list('Fichas guardadas',entries)+list('Marcadas como vistas',watched)+list('Vistas sin nota general',watched.filter(e=>!hasScore(e)))+
      list('Puntuadas sin reproducción',active.filter(e=>P.grade(e)!=null&&!P.logged(e)))+
@@ -91,14 +92,14 @@ const rv234Stats=(()=>{
  function rankList(rows,caption,action,color='#b494eb'){
   if(!rows.length)return empty();
   const max=Math.max(1,...rows.map(x=>x.n));
-  return `<div class="v34-rank">${rows.map(x=>`<button type="button" ${action(x)}>
-   <span>${esc(x.name)}<small>${esc(caption(x))}</small></span><b>${esc(x.display??num(x.n))}</b>
+  return `<div class="v34-rank">${rows.map(x=>`<button type="button" ${action(x)} ${x.avg!=null?`class="id32-avg score-tone-${scoreTone(x.avg)}"`:''}>
+   <span>${esc(x.name)}<small>${esc(caption(x))}${x.media!=null?` · <em class="id32-note score-tone-${scoreTone(x.media)}">Media ${rv231Exact(x.media)}</em>`:''}${x.avg!=null&&rv29Stats.sort==='count'?` · <em>Media ${rv231Exact(x.avg)}</em>`:''}</small></span><b class="${x.avg!=null&&rv29Stats.sort!=='count'?'id32-note':''}">${esc(x.display??num(x.n))}</b>
    <i style="--n:${x.n/max*100}%;--c:${color}"></i></button>`).join('')}</div>`
  }
  function prefs(rows){
    const order=rv29Stats.sort;
    return rankList(rows.map(g=>({...g,n:order==='count'?g.items.length:g.avg??0,display:order==='count'?num(g.items.length):rv231Exact(g.avg)}))
-      .sort((a,b)=>b.n-a.n||b.rated.length-a.rated.length||a.name.localeCompare(b.name,'es')),x=>x.items.length+' obras · '+x.rated.length+' con nota'+(order==='count'?' · Media '+rv231Exact(x.avg):''),x=>details(x.name,x.items))
+      .sort((a,b)=>b.n-a.n||b.rated.length-a.rated.length||a.name.localeCompare(b.name,'es')),x=>x.items.length+' obras · '+x.rated.length+' con nota'+(order==='count'&&x.avg==null?' · Sin nota':''),x=>details(x.name,x.items))
  }
  function pool(d){return d.active.filter(e=>e.tmdbId).sort((a,b)=>(P.grade(b)??-1)-(P.grade(a)??-1))}
  function profile(d){
@@ -109,7 +110,7 @@ const rv234Stats=(()=>{
    const ordered=genres.filter(x=>x.rated.length>=2).sort((a,b)=>b.avg-a.avg);
    const movie=active.filter(e=>e.type==='movie'&&e.runtime>0);
    const all=pool(d),left=all.filter(e=>!P.read(e)).length;
-   function insight(label,obj,value){return `<button ${obj?details(obj.name,obj.items):'disabled'}><small>${label}</small><b>${esc(obj?.name||'—')}</b><span>${esc(obj?value:'Faltan registros')}</span></button>`}
+   function insight(label,obj,value){return `<button ${obj?details(obj.name,obj.items):'disabled'}>${obj&&globalThis.rvIdentity?rvIdentity.covers(obj.items):''}<small>${label}</small><b>${esc(obj?.name||'—')}</b><span class="${obj?.avg!=null?`id32-note score-tone-${scoreTone(obj.avg)}`:''}">${esc(obj?value:'Faltan registros')}</span></button>`}
    return `<div class="v34-insights">
     ${insight('Más visto',common,(common?.items.length||0)+' obras con registro')}
     ${insight('Mejor valorado',ordered[0],rv231Exact(ordered[0]?.avg)+' de media')}
@@ -154,7 +155,7 @@ const rv234Stats=(()=>{
    const sagas=store.collections.filter(x=>x.kind==='saga').map(x=>{
      const items=rv210IncludedWorks(x).filter(e=>ids.has(e.id));
      const vis=sum(items,e=>+e.badges||0),merits=sum(items,e=>orderedMerits(e).length);
-     return {items,name:x.name,n:vis+merits,vis,merits};
+     return {items,name:x.name,n:vis+merits,vis,merits,media:P.mean(items)};
    }).filter(x=>x.items.length).sort((a,b)=>b.n-a.n);
    const hist=[0,1,2,3,4,5].map(n=>({n,label:n+' Vis',items:watched.filter(e=>(Number(e.badges)||0)===n)}));
    const byPeople=items=>rankList(items,x=>x.highlights.length+' veces destacado',x=>details(x.name,x.items));
@@ -186,12 +187,12 @@ const rv234Stats=(()=>{
        const value=config.max?rv231Exact(x.value):num(x.value);
        const title=x.label+' · '+value+' '+config.title;
        return `<button type="button" title="${esc(title)}" aria-label="${esc(title)}" ${pick(()=>config.open(x))}>
-       <span><i style="--pc:${Math.max(.8,100*x.value/top)}%"><b>${value}</b></i></span><small>${esc(x.label)}</small></button>`
+       <span><i class="${config.max===10?`id32-point score-tone-${scoreTone(x.value)}`:''}" style="--pc:${Math.max(.8,100*x.value/top)}%"><b>${value}</b></i></span><small>${esc(x.label)}</small></button>`
      }).join('')}</div></div>`
  }
  function logRows(title,items){
    const rows=[...items].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
-   const body=rows.map(v=>`<button class="v34-event" data-action="open-entry" data-id="${esc(v.e.id)}"><span>${esc(v.e.title)}<small>${esc([rv210DateLabel(v.at),rv233Time(v.at),rv233EpisodeLabel(v)||kindText(v.e.type)].filter(Boolean).join(' · '))}</small></span><b>${v.rating!=null?decimal(v.rating):v.repeat?'Repetición':'›'}</b></button>`).join('');
+   const body=rows.map(v=>`<button class="v34-event" data-action="open-entry" data-id="${esc(v.e.id)}"><span>${esc(v.e.title)}<small>${esc([rv210DateLabel(v.at),rv233Time(v.at),rv233EpisodeLabel(v)||kindText(v.e.type)].filter(Boolean).join(' · '))}</small></span><b class="${v.rating!=null?`id32-note score-tone-${scoreTone(v.rating)}`:''}">${v.rating!=null?decimal(v.rating):v.repeat?'Repetición':'›'}</b></button>`).join('');
    renderModal(title,`<div class="v34-log">${body||empty()}</div>`)
  }
  function scoreHistory(d){
@@ -210,7 +211,7 @@ const rv234Stats=(()=>{
    return section('Nota media al registrar la reproducción',plot(rows,{title:'de media',max:10,value:xs=>rv231Mean(xs.map(x=>x.rating)),open:x=>logRows(x.label,x.items),empty:'Aún no hay reproducciones con una nota guardada en ese momento.'})+
     `<div class="v34-insights v34-mini">${[['Subieron',1],['Se mantuvieron',0],['Bajaron',-1]].map(([label,n])=>{
       const items=pairs.filter(x=>Math.sign(x.delta)===n);
-      return `<button ${items.length?pick(()=>renderModal(label,`<div class="v34-log">${items.map(x=>`<button class="v34-event" data-action="open-entry" data-id="${esc(x.e.id)}"><span>${esc(x.e.title)}<small>${rv210DateLabel(x.at)}</small></span><b>${decimal(x.before)} → ${decimal(x.rating)}</b></button>`).join('')}</div>`)):'disabled'}><small>${label}</small><b>${items.length}</b></button>`
+      return `<button ${items.length?pick(()=>renderModal(label,`<div class="v34-log">${items.map(x=>`<button class="v34-event" data-action="open-entry" data-id="${esc(x.e.id)}"><span>${esc(x.e.title)}<small>${rv210DateLabel(x.at)}</small></span><b><em class="id32-note score-tone-${scoreTone(x.before)}">${decimal(x.before)}</em> → <em class="id32-note score-tone-${scoreTone(x.rating)}">${decimal(x.rating)}</em></b></button>`).join('')}</div>`)):'disabled'}><small>${label}</small><b>${items.length}</b></button>`
     }).join('')}</div>`+note('Cada comparación usa dos reproducciones generales de la misma obra con nota guardada. Cuenta cambios entre registros, sin reconstruir notas antiguas a partir de la actual.'),wide)
  }
  function scores(d){

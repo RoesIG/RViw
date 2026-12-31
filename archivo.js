@@ -195,7 +195,7 @@ const rv3=(()=>{
   const old=Number(raw.version)<4||!raw.version;
   if(!old||raw.archive){
    check(!old&&raw.archive&&arr(raw.characters)&&arr(raw.customTops)&&raw.album);
-   validate(raw.archive);lib.archive=structuredClone(raw.archive);lib.version=4;
+   validate(raw.archive);globalThis.rvCinema?.validate(raw.archive.prefs?.cine);lib.archive=structuredClone(raw.archive);lib.version=4;
    check(lib.album.wins.length===raw.album.wins.length&&lib.album.log.length===raw.album.log.length);
    const src=new Map(raw.characters.map(x=>[x.id,x]));
    check(lib.customTops.every((x,i)=>x.members.length===raw.customTops[i].members?.length));
@@ -259,7 +259,7 @@ const rv3=(()=>{
   h.events=[...h.events,{t:now,kind,d,...extra}];
  }
  function editing(options={}){
-  if(options.flush||options.edit||options.archive||options.tick||options.retro)return null;
+  if(options.visual||options.flush||options.edit||options.archive||options.tick||options.retro)return null;
   if(UI.detailEdit&&UI.detail)return {work:UI.detail.id};
   if(UI.characterId&&!$('#modal-layer')?.hidden)return {character:UI.characterId};
   if(UI.modalId?.startsWith('Interpretación')||UI.modalId==='Actor')return {actor:UI.rvActorId};
@@ -274,6 +274,16 @@ const rv3=(()=>{
  }
  async function persist(lib,write,options,editing,earn,progress){
   if(!lib.archive){lib.album??=C.empty();found(lib,false)}
+  // Mismo turno de escritura y control de revisión. Las imágenes no son una valoración.
+  if(options.visual){
+   const {patch,apply}=options.visual(lib);
+   const data={...lib,...patch};
+   await commit(data,options.metadata?['rview-before-metadata-31',lib]:null);
+   lib.archive=data.archive;
+   apply?.();
+   globalThis.rv234Profile?.invalidate();
+   return [];
+  }
   const prev=lib.archive,h={...prev},now=clock(h,!!options.reviewClock);
   let next=lib.album||C.empty(),report,result;
   if(options.archive){
@@ -399,7 +409,7 @@ const rv3=(()=>{
    }).catch(()=>{});
   }
  }
- function download(raw,name='RViw_Biblioteca_3.0'){
+ function download(raw,name='RViw_Biblioteca_3.1'){
   const data={...raw,settings:{demo:false}};
   const content=JSON.stringify(data);
   // El sello detecta copias truncadas o modificadas, no autentica al autor.
@@ -449,7 +459,7 @@ const rv3=(()=>{
   input.onchange=async()=>{try{const f=input.files[0];if(f)await restore(JSON.parse(await f.text()))}catch(e){toast('No se pudo importar. '+e.message)}};
   input.click();
  };
- return {found,boot,ready,live,values,effective,characters,works,countsRow,actorCompare,owner,modePicker,setMode,compact,rating,snapshot,editing,persist,clock,schedule,
+ return {visual:true,found,boot,ready,live,values,effective,characters,works,countsRow,actorCompare,owner,modePicker,setMode,compact,rating,snapshot,editing,persist,clock,schedule,
    update,info,download,restore,verify,validate,commit,token,event,signature,isBlocked:()=>blocked,cachePhotos,tick};
 })();
 globalThis.rv3=rv3;

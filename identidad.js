@@ -2,8 +2,8 @@
 // Un observador para las filas visibles. Los pósteres no se sustituyen ni se animan.
 globalThis.rvIdentity=(()=>{
  const C=rvCinema;
- const cardLimit=()=>!C.active()?5:innerWidth>=1740?8:innerWidth>=1450?6:5;
- const qualityLimit=()=>!C.active()?4:innerWidth>=1600?7:innerWidth>=1380?6:4;
+ const cardLimit=()=>!C.active()?5:innerWidth>=2050?8:innerWidth>=1650?6:5;
+ const qualityLimit=()=>!C.active()?4:innerWidth>=2150?6:innerWidth>=1620||innerWidth<1380?4:2;
  const works=c=>{
   const seen=new Set();
   return [...rv215Appearances(c).map(r=>r.e),...(c.appearances||[]).map(byId)].filter(x=>x&&!seen.has(x.id)&&seen.add(x.id));
@@ -20,17 +20,11 @@ globalThis.rvIdentity=(()=>{
   if(!x)return {};
   if(kind==='collection'){
    const o=C.item('collection',x.id);
-   return o.ambience===false?{}:{selected:o.back||{url:C.collectionSource(x,o)},art:x.cover,tint:o.tint};
+   return o.ambience===false||o.topHidden?{}:{selected:o.back||{url:C.collectionSource(x,o)},cut:o.cuts?.top,art:x.cover,tint:o.tint};
   }
-  if(kind==='actor'){
-   const best=x.characters.slice().sort((a,b)=>rv3.values(b).total-rv3.values(a).total)[0];
-   return best?source('character',best):{art:x.poster};
-  }
-  if(kind==='character'){
-   const e=works(x)[0];
-   return {e,selected:C.item('character',x.id).back||workImage(e),art:x.poster||e?.poster};
-  }
-  return {e:x,selected:workImage(x),art:x.poster};
+  if(kind==='actor'||kind==='character')return rvFocus.resolve(kind,x);
+  const own=C.item('work',x.id);
+  return own.topHidden?{}:{e:x,selected:workImage(x),art:x.poster,cut:own.cuts?.top};
  }
  const seen=new Map(),tones=new Map(),pending=[];
  let inflight=0;
@@ -54,7 +48,7 @@ globalThis.rvIdentity=(()=>{
   if(tones.has(id)){paint(x.el,tones.get(id));return}
   const local=Array.from(x.el.querySelectorAll('img')).find(i=>i.getAttribute('src')===src&&i.complete&&i.naturalWidth&&!src.startsWith('https:'));
   try{
-   const im=local||await C.load(src.replace(/\/t\/p\/(w\d+|original|h632)\//,'/t/p/w185/'));
+   const im=local||await C.load(src);
    if(!alive(x))return;
    const color=getTone(im);reserve(id,color);paint(x.el,color);
   }catch{}
@@ -80,24 +74,24 @@ globalThis.rvIdentity=(()=>{
   if(!alive(x))return;
   const el=x.el;
   if(x.book){
-   if(x.design.ambience===false)return;
+   if(x.design.ambience===false||x.design.finish==="classic")return;
    if(x.design.tint)paint(el,rgb(x.design.tint));else await tint(x,x.book.cover);
    return;
   }
-  const {selected,e,art,tint:hex}=select(x);
+  const {selected,e,art,cut,tint:hex}=select(x);
   if(hex)paint(el,rgb(hex));
   let src=selected?.url;
-  if(!C.image(src)&&e&&C.connected()&&C.validId(e.tmdbId)){
+  if(!C.image(src)&&e&&C.validId(e.tmdbId)){
    try{src=C.ranked(await C.images(e),'back',true)[0]?.url}catch{}
   }
   if(!alive(x))return;
   if(!C.image(src)||src===e?.poster){if(!hex)await tint(x,art);return}
   try{
-   const im=await C.load(small(src));
+   const im=await C.load(src);
    if(!alive(x)||im.naturalWidth<im.naturalHeight&&!selected?.view)return;
    const slot=document.createElement('span');slot.className='id32-frame';slot.setAttribute('aria-hidden','true');
    if(!hex)paint(el,getTone(im));
-   C.frame(im,'back',selected?.view);
+   if(cut)rvFocus.apply(im,cut);else C.frame(im,'back',selected?.view);
    slot.append(im);el.append(slot);x.slot=slot;
   }catch{if(!hex&&alive(x))await tint(x,art)}
  }
@@ -121,7 +115,7 @@ globalThis.rvIdentity=(()=>{
   }
   if(!x.done)x.timer=setTimeout(()=>{
    if(alive(x)&&!x.wait&&!x.running){pending.push(x);x.wait=true;pump()}
-  },x.book?0:90);
+  },x.book?0:8);
  }
  const watcher=typeof IntersectionObserver==='function'?new IntersectionObserver(rows=>rows.forEach(r=>visible(seen.get(r.target),r.isIntersecting)),{rootMargin:'100px 0px'}):null;
  function observe(el,extra){
@@ -137,7 +131,7 @@ globalThis.rvIdentity=(()=>{
   const band=el.querySelector('.case-title-band');
   if(!band)return;
   const mode=d.finish||'auto',n=averageCollection(c);
-  el.dataset.finish=mode==='auto'?(n!=null&&n>=9?'metal':'matte'):mode;
+  el.dataset.finish=mode==='auto'?'matte':mode;
   el.classList.add('id32-book');
   el.classList.toggle('id32-quiet',d.ambience===false);
   const label=band.querySelector('.case-kind'),title=band.querySelector('strong');
@@ -146,7 +140,7 @@ globalThis.rvIdentity=(()=>{
   if(label)label.textContent=collectionTypeName(c.kind);
   if(title)title.title=c.name;
   last.textContent=caption(c);last.title=last.textContent;
-  if(d.ambience!==false&&d.tint)paint(el,rgb(d.tint));
+  if(d.ambience!==false&&d.finish!=="classic"&&d.tint)paint(el,rgb(d.tint));
  }
  function sync(){
   const active=C.active();
@@ -161,7 +155,7 @@ globalThis.rvIdentity=(()=>{
    const d=C.item('collection',c.id);
    book(el,c,d);observe(el,{book:c,design:d});
   }
-  if(UI.page!=='top')return;
+  if(UI.page!=='top'||rvFocus.level('top')===0)return;
   const actors=UI.topType==='actors'?new Map(rvActors().map(a=>[a.id,a])):null;
   for(const el of $$('#main .top-rank,#main .rv-rank,#main .rv222-stage-card'))observe(el,{actors});
  }
@@ -175,7 +169,7 @@ globalThis.rvIdentity=(()=>{
    <label id="id32-tint">Color personalizado<input type="color" value="${esc(d.tint||'#8761c6')}"></label>
    <label>Acabado<select id="id32-surface">${Object.entries({auto:'Automático',classic:'Clásico',matte:'Mate',metal:'Metálico'}).map(([k,v])=>`<option value="${k}" ${(d.finish||'auto')===k?'selected':''}>${v}</option>`).join('')}</select></label>
    <label class="cv-tick"><input id="id32-ambience" type="checkbox" ${d.ambience===false?'':'checked'}> Ambientación de este álbum</label>
-   <p class="small-text">El acabado automático pasa de mate a metálico desde una media de 9. La ambientación controla el color y los fondos de este álbum en modo cinematográfico.</p></div></div>`;
+   <p class="small-text">El acabado automático es mate. El color une la cubierta con el lomo interior. Puedes apagar el ambiente solo para este álbum.</p></div></div>`;
   const panel=body.firstElementChild,box=panel.querySelector('.case-art'),color=panel.querySelector('#id32-color'),picker=panel.querySelector('#id32-tint input'),finish=panel.querySelector('#id32-surface'),toggle=panel.querySelector('#id32-ambience');
   let sampled='';
   function draw(){
@@ -203,5 +197,5 @@ globalThis.rvIdentity=(()=>{
   const rows=items.filter(e=>validImg(e.poster)).slice(0,3);
   return rows.length?`<span class="id32-films" aria-hidden="true">${rows.map(e=>`<i>${poster(e)}</i>`).join('')}</span>`:'';
  }
- return {version:'3.2',qualityLimit,cardLimit,works,charImage,sync,design,spectrum,covers};
+ return {version:'3.3',getTone,tint,qualityLimit,cardLimit,works,charImage,sync,design,spectrum,covers};
 })();

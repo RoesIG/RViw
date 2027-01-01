@@ -13,19 +13,19 @@ globalThis.rvMedia=(()=>{
  const previousSettings=renderSettings;
  renderSettings=function(){
   const last=rv210Recent(store.entries)[0]||store.entries.find(e=>e.poster);
-  const posterURL=last&&C.image(last.poster)?last.poster:'assets/demo-batman.webp';
+  const posterURL=last&&C.image(last.poster)&&!last.poster.startsWith('https:')?last.poster:'assets/demo-batman.webp';
   return `<section class="panel cv-settings" id="cv-appearance">
     <div class="cv-options"><h3>Apariencia</h3>
      <div class="cv-modes" role="group" aria-label="Aspecto de RViw">
      ${['cinema','classic'].map((m,i)=>`<button type="button" class="cv-choice" data-cv-mode="${m}" aria-pressed="${C.on()===!i}">
-      <span class="cv-example" aria-hidden="true"><img src="${esc(posterURL)}" alt=""><i></i></span>
-      <span>${i?'Modo clásico':'Cinematográfica'}<small>RViw ${i?'3.0':'3.2'}</small></span><span class="cv-check">${icon('check',15)}</span></button>`).join('')}</div>
+      <span class="cv-example" aria-hidden="true"><img ${rv33Image(posterURL)} alt=""><i></i></span>
+      <span>${i?'Modo clásico':'Cinematográfica'}<small>RViw ${i?'3.0':'3.3'}</small></span><span class="cv-check">${icon('check',15)}</span></button>`).join('')}</div>
     <p class="small-text" id="cv-mode-note">${modeNote()}</p></div>
-    <div class="cv-config"><div class="cv-level"><label for="cv-level">Intensidad del fondo</label><output for="cv-level">${C.intensity()} %</output></div>
+    <div class="cv-config"><div class="cv-level"><label for="cv-level">Intensidad general</label><output for="cv-level">${C.intensity()} %</output></div>
     <input id="cv-level" type="range" min="0" max="100" step="5" value="${C.intensity()}" ${C.on()?'':'disabled'}>
-    <label class="cv-tick"><input id="cv-logos" type="checkbox" ${C.prefs().logos===false?'':'checked'} ${C.on()?'':'disabled'}> Mostrar logotipos disponibles</label>
+    ${globalThis.rvFocus?.options()||''}<label class="cv-tick"><input id="cv-logos" type="checkbox" ${C.prefs().logos===false?'':'checked'} ${C.on()?'':'disabled'}> Mostrar logotipos disponibles</label>
     <div class="cv-scan">${act('metadata','Revisar metadatos de TMDB')}<button type="button" class="link-btn" data-cv-act="backup">Copia anterior</button></div></div>
-   </section>`+previousSettings();
+   </section>`+(globalThis.rvVault?.panel()||'')+previousSettings();
  };
  function modeNote(){
   return C.on()?'Fondos en Inicio, fichas, Tops y álbumes. Ajusta cada imagen desde su ficha.':'Composición de la 3.0. Las imágenes que elegiste siguen guardadas.';
@@ -43,7 +43,7 @@ globalThis.rvMedia=(()=>{
    for(const b of $$('[data-cv-mode]',root))b.setAttribute('aria-pressed',String((b.dataset.cvMode==='cinema')===C.on()));
    const slider=$('#cv-level',root),logos=$('#cv-logos',root);
    slider.value=C.intensity();slider.disabled=logos.disabled=!C.on();logos.checked=C.prefs().logos!==false;
-   $('output',root).textContent=C.intensity()+' %';$('#cv-mode-note',root).textContent=modeNote();C.sync();
+   $('output',root).textContent=C.intensity()+' %';$('#cv-mode-note',root).textContent=modeNote();rvFocus.setting(root,preference);C.sync();
   }
  }
  function begin(kind,title,kicker){
@@ -73,18 +73,19 @@ globalThis.rvMedia=(()=>{
   const obj=character?characterById(id):kind==='actor'?rvActor(id):kind==='collection'?collectionById(id):byId(id);
   if(!obj||session)return;
   const album=kind==='collection',actor=kind==='actor';
-  const s=begin(kind,titleOf(obj),character?'Fondo del Top de personajes':album?'Imágenes y sagas':actor?'Retrato del intérprete':'Imágenes de la ficha');
+  const s=begin(kind,titleOf(obj),character?'Fondo del Top de personajes':album?'Imágenes y sagas':actor?'Retrato y fondo del Top':'Imágenes de la ficha');
   const primary=actor?'profile':album?'cover':'poster';
   const data=C.item(kind,id);
   const cover={url:(album?obj.cover:obj.poster)||'',view:album?collectionCoverView(obj):posterView(obj)};
   if(actor)cover.inherit=!store.actorMeta?.some(a=>a.id===id&&a.poster);
   if(kind==='work')cover.customized=!!obj.posterCustomized;
-  const defaults={...data,links:(data.links||[]).map(l=>({...l}))};
+  const defaults={...data,cuts:structuredClone(data.cuts||{}),links:(data.links||[]).map(l=>({...l}))};
   Object.assign(s,{id,obj,album,actor,character,primary,tab:character?'back':primary,cover,original:cover,data:defaults,lookups:new Map(),
-   tabs:character?['back']:actor?['profile']:album?['cover','back','design','links']:['poster','back','logo'],
+   tabs:character?['back']:actor?['profile','back']:album?['cover','back','design','links']:['poster','back','logo'],
    source:'',sagas:new Map(),files:[],limit:18,changed:false,results:[],serial:0});
   if(album)s.works=C.members(obj);
   if(character)s.works=rvIdentity.works(obj);
+  if(actor)s.works=rvFocus.works(obj);
   shell(s);
   if(album&&C.connected())for(const link of defaults.links.slice(0,3))details(s,link.id).catch(()=>{});
  }
@@ -95,6 +96,14 @@ globalThis.rvMedia=(()=>{
   if(s.tab==='links')linkPanel(s);else if(s.tab==='design')rvIdentity.design(s,sheet,dirty);else gallery(s);
  }
  function current(s){
+  if(s.tab==='back'&&(s.actor||s.character)){
+   const picked=rvFocus.resolve(s.kind,s.obj,s.data);
+   s.refEntry=picked.e;
+   s.autoCut=picked.cut;
+   if(s.data.source==='manual')return s.data.back||null;
+   return picked.selected?.url?picked.selected:s.data.source==='none'?null:s.resolved?.get(picked.e?.id)||null;
+  }
+  if(s.tab==='back'&&s.kind==='work'&&!s.data.back&&s.where==='top'&&C.image(s.obj.backdrop))return {url:s.obj.backdrop};
   if(s.tab===s.primary)return s.cover;
   if(s.tab==='logo'&&s.data.text)return null;
   return s.data[s.tab]||s.automatic||null;
@@ -103,7 +112,10 @@ globalThis.rvMedia=(()=>{
   const f=s.tab,wide=f==='back',logo=f==='logo',isMain=f===s.primary;
   s.automatic=wide?{url:s.album?C.collectionSource(s.obj,s.data):s.character?rvIdentity.charImage(s.obj,true)?.url:s.obj.backdrop}:null;
   s.files=[];s.limit=18;
-  const sources=s.album||s.character?[...s.data.links.map(l=>['c:'+l.id,'Saga · '+l.name]),...s.works.filter(e=>C.validId(e.tmdbId)||e.poster||e.backdrop||C.item('work',e.id).back).map(e=>['w:'+e.id,'Obra · '+e.title])]:[];
+  const sources=s.album||s.character||s.actor&&wide?[...s.data.links.map(l=>['c:'+l.id,'Saga · '+l.name]),...s.works.filter(e=>C.validId(e.tmdbId)||e.poster||e.backdrop||C.item('work',e.id).back).map(e=>['w:'+e.id,'Obra · '+e.title])]:[];
+  if(wide&&(s.actor||s.character)&&s.data.source!=='manual'){
+   const ref=rvFocus.resolve(s.kind,s.obj,s.data).e;if(ref)s.source='w:'+ref.id;
+  }
   if(!sources.some(([x])=>x===s.source))s.source=sources[0]?.[0]||'';
   find('.cv-content').innerHTML=`<div class="cv-workbench">
    <section class="cv-left"><div class="cv-stage ${wide?'cv-wide':logo?'cv-mark':''}"></div>
@@ -112,20 +124,28 @@ globalThis.rvMedia=(()=>{
    </section>
    <section class="cv-browser"><div class="cv-tools">${act('upload',C.landscape+' Cargar imagen','outline')}<input type="file" accept="image/png,image/jpeg,image/webp" hidden id="cv-file">
    ${act('auto',isMain?'Restaurar original':'Automático','ghost')}${logo?act('text','Solo título','ghost'):''}</div>
-   ${s.album||s.character?`<div class="cv-source">${sources.length?`<select id="cv-source" aria-label="Origen de las imágenes">${sources.map(([k,t])=>`<option value="${esc(k)}" ${k===s.source?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}${s.album?act('sagas',s.data.links.length?'Ver sagas':'Vincular saga'):''}</div>`:''}
+   ${wide&&(s.actor||s.character)?'<div class="f33-source"></div>':''}${s.album||s.character||s.actor&&wide?`<div class="cv-source">${sources.length?`<select id="cv-source" aria-label="Origen de las imágenes">${sources.map(([k,t])=>`<option value="${esc(k)}" ${k===s.source?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}${s.album?act('sagas',s.data.links.length?'Ver sagas':'Vincular saga'):''}</div>`:''}
    <div class="cv-caption" role="status"></div><div class="cv-tiles ${wide||logo?'cv-land':''}"></div>
-   <p class="small-text cv-tip">${esc(!isMain&&hint(s)|| (s.character?'Automático usa la obra de su interpretación más valorada. Este fondo es independiente de sus retratos.':s.album?'Vincular deja intactos el nombre, las portadas elegidas y el orden de tus obras.':s.actor?'El retrato se aplica al actor. Tus personajes y las imágenes de Legado se conservan.':wide?'Al elegir un fondo fijo también se usará en Inicio, incluso al ver nuevos capítulos.':logo?'Si falta un logotipo legible, la ficha muestra el título escrito.':'El encuadre se conserva en la biblioteca y en las fichas.'))}</p>
+   <p class="small-text cv-tip">${esc(!isMain&&hint(s)|| (s.character?'Automático usa la obra de su interpretación más valorada. Este fondo es independiente de sus retratos.':s.album?'Vincular deja intactos el nombre, las portadas elegidas y el orden de tus obras.':s.actor&&wide?'Selecciona un personaje o una obra como referencia. Al elegir una fotografía concreta se activa Personalizado.':s.actor?'El retrato se aplica al actor. Tus personajes y las imágenes de Legado se conservan.':wide?'Al elegir un fondo fijo también se usará en Inicio, incluso al ver nuevos capítulos.':logo?'Si falta un logotipo legible, la ficha muestra el título escrito.':'El encuadre se conserva en la biblioteca y en las fichas.'))}</p>
    </section></div>`;
   preview(s);populate(s);
  }
  function preview(s){
   const f=s.tab,stage=find('.cv-stage'),controls=find('.cv-controls');
+  if(f==='back'&&s.kind==='work'&&!s.where&&UI.page==='top')s.where='top';
   const obj=current(s),available=C.image(obj?.url);
   const v=C.view(f,obj?.view),wide=f==='back',logo=f==='logo',auto=f!==s.primary&&!s.data[f]&&!(logo&&s.data.text);
+  if(wide){
+   const source=find('.f33-source');
+   if(source)rvFocus.sourceControls(s,source,()=>{dirty(s);gallery(s)});
+   
+   for(const el of sheet.querySelectorAll('[data-cv-act="choose"]'))el.setAttribute('aria-pressed',String(s.files[+el.dataset.i]?.url===obj?.url));
+   rvFocus.editor(s,sheet,obj,()=>dirty(s),()=>preview(s));return;
+  }
   stage.replaceChildren();
   const placeholder=()=>{stage.textContent=logo?titleOf(s.obj):'Sin imagen disponible'};
   if(available){
-   const im=document.createElement('img');im.alt='Vista previa';im.src=obj.url;
+   const im=document.createElement('img');im.alt='Vista previa';if(rvVault.key(obj.url))im.dataset.rv33Src=obj.url;else im.src=obj.url;
    if(wide||logo)C.frame(im,f,v);else im.style.cssText=posterStyle({posterView:v});
    im.onerror=()=>{if(stage.contains(im))placeholder()};
    stage.append(im);
@@ -138,6 +158,10 @@ globalThis.rvMedia=(()=>{
  }
  function choose(s,src,view){
   const f=s.tab,val={url:src,view:C.view(f,view)};
+  if(f==='back'){
+   if(s.actor||s.character)s.data.source='manual';
+   if(src!==s.data.back?.url){s.data.cuts={};s.autoCut=null}
+  }
   if(f===s.primary){s.cover=val;s.coverChanged=true}
   else{s.data[f]=val;if(f==='logo')delete s.data.text}
   dirty(s);preview(s);
@@ -168,10 +192,10 @@ globalThis.rvMedia=(()=>{
   const serial=++s.serial,f=s.tab;
   const valid=()=>s===session&&s.serial===serial;
   const src=s.source,stillHere=()=>!s.ctrl.signal.aborted&&valid();
-  const obj=s.album||s.character?s.works.find(e=>'w:'+e.id===src):s.obj;
+  const obj=s.album||s.character||s.actor&&f==='back'?s.works.find(e=>'w:'+e.id===src):s.obj;
   const saga=s.album?s.data.links.find(x=>'c:'+x.id===src):null;
-  const person=s.actor&&/^tmdb:\d+$/.test(s.id)?Number(s.id.slice(5)):null;
-  const saved=saga?saga[f]:(s.album||s.character)&&obj?(f==='cover'?obj.poster:C.item('work',obj.id).back?.url||obj.backdrop):'';
+  const person=s.actor&&f==='profile'&&/^tmdb:\d+$/.test(s.id)?Number(s.id.slice(5)):null;
+  const saved=saga?saga[f]:(s.album||s.character||s.actor&&f==='back')&&obj?(f==='cover'?obj.poster:C.item('work',obj.id).back?.url||obj.backdrop):'';
   let files=C.image(saved)?[{url:saved,label:'Principal'}]:[];
   s.files=files;
   if(!C.connected()||!saga&&!person&&!C.validId(obj?.tmdbId)){
@@ -195,7 +219,8 @@ globalThis.rvMedia=(()=>{
    if(!stillHere())return;
    const list=C.ranked(data,f);
    const auto=C.ranked(data,f,true).find(i=>f!=='logo'||['es',null].includes(i.iso_639_1)||obj?.title===obj?.originalTitle);
-   if(!s.album&&!s.character&&auto&&['back','logo'].includes(f))s.automatic=auto;
+   if((s.actor||s.character)&&f==='back'&&auto&&obj){s.resolved??=new Map();s.resolved.set(obj.id,auto)}
+   if(!s.album&&!s.character&&!s.actor&&auto&&['back','logo'].includes(f))s.automatic=auto;
    if(!s.album&&f==='back'&&s.obj.type==='tv'){
     const ep=rv233Activity(s.obj);
     if(ep?.episode){
@@ -264,7 +289,7 @@ globalThis.rvMedia=(()=>{
  }
  function renderResults(s){
   find('.cv-caption').textContent=s.results.length?'Elige una coincidencia para revisarla.':'Sin resultados. Prueba otro nombre o el ID de la colección.';
-  find('.cv-results').innerHTML=s.results.map(l=>`<button class="cv-result" data-cv-act="inspect" data-id="${l.id}" aria-pressed="${s.inspect===l.id}">${l.cover?`<img src="${esc(l.cover)}" alt="" loading="lazy">`:C.landscape}<span>${esc(l.name)}<small>TMDB · ${l.id}${l.matches?' · En tu álbum':''}</small></span></button>`).join('');
+  find('.cv-results').innerHTML=s.results.map(l=>`<button class="cv-result" data-cv-act="inspect" data-id="${l.id}" aria-pressed="${s.inspect===l.id}">${l.cover?`<img ${rv33Image(l.cover)} alt="" loading="lazy">`:C.landscape}<span>${esc(l.name)}<small>TMDB · ${l.id}${l.matches?' · En tu álbum':''}</small></span></button>`).join('');
  }
  async function search(s,term,suggest=false){
   s.attempted=true;
@@ -310,7 +335,7 @@ globalThis.rvMedia=(()=>{
    const missing=parts.filter(p=>!own.has(Number(p.id)));
    const exists=s.data.links.some(l=>l.id===id),replace=s.obj.kind!=='universe'&&s.data.links.length;
    const pano=link.back||link.cover;
-   target.innerHTML=`<div class="cv-sagapic">${pano?`<img src="${esc(pano)}" alt="">`:''}<strong>${esc(link.name)}</strong></div>
+   target.innerHTML=`<div class="cv-sagapic">${pano?`<img ${rv33Image(pano)} alt="">`:''}<strong>${esc(link.name)}</strong></div>
     <div class="cv-pair"><b>${parts.length?(parts.length-missing.length)+' de '+parts.length+' en el álbum':'Sin lista de películas'}</b>${exists?'<span class="cv-badge">Vinculada</span>':act('link',replace?'Cambiar vínculo':'Vincular saga','primary')}</div>
     ${missing.length?`<details class="cv-missing" open><summary>Fuera del álbum · ${missing.length}</summary>${missing.map(p=>`<div><span>${esc(p.title||p.original_title||'Película '+p.id)}</span><small>${all.has(+p.id)?'En tu biblioteca':'Sin registrar'}</small></div>`).join('')}</details>`:''}
     <p class="small-text">Se comparan los identificadores de TMDB. Las fichas manuales pueden quedar fuera de la coincidencia. Vincular una saga deja intactas tus obras.</p>
@@ -345,6 +370,7 @@ globalThis.rvMedia=(()=>{
    if(s.coverChanged&&!data.original&&(C.image(s.original.url)||!s.original.url)&&s.cover.url!==s.original.url)data.original=s.original;
    if(data.original?.url===s.cover.url&&JSON.stringify(data.original.view)===JSON.stringify(s.cover.view))delete data.original;
    if(!data.links?.length)delete data.links;
+   if(!Object.keys(data.cuts||{}).length)delete data.cuts;
    items[C.key(kind,id)]=data;update.settings={items};
   }
   if(s.coverChanged){
@@ -408,7 +434,7 @@ globalThis.rvMedia=(()=>{
  }
  function fmt(field,v){
   if(!v||Array.isArray(v)&&!v.length)return 'Sin datos';
-  if(['poster','backdrop'].includes(field))return `<img src="${esc(v)}" alt="Nueva imagen de TMDB" loading="lazy">`;
+  if(['poster','backdrop'].includes(field))return `<img ${rv33Image(v)} alt="Nueva imagen de TMDB" loading="lazy">`;
   return esc(Array.isArray(v)?v.join(', '):String(v)+(field==='runtime'?' min':''));
  }
  function setCount(s){
@@ -489,6 +515,7 @@ globalThis.rvMedia=(()=>{
     const v=current(s);if(v?.url)choose(s,v.url,{mode:C.view(s.tab,v.view).mode,x:50,y:50,zoom:100});return;
    }
    case 'auto':
+    if(s.tab==='back'){s.data.cuts={};s.autoCut=null;s.data.topHidden=false;if(s.actor||s.character)s.data.source='auto'}
     if(s.tab===s.primary){
      s.cover=s.data.original||s.original;s.coverChanged=true;
     }else{delete s.data[s.tab];if(s.tab==='logo')delete s.data.text}
@@ -512,7 +539,7 @@ globalThis.rvMedia=(()=>{
  document.addEventListener('input',e=>{if(e.target.id==='cv-level')$('.cv-config output').textContent=e.target.value+' %'});
  document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.id==='cv-level')preference({intensity:+t.value});
+  if(t.id==='cv-level')preference({intensity:+t.value,levels:rvFocus.levels(+t.value)});
   if(t.id==='cv-logos')preference({logos:t.checked});
  });
  document.addEventListener('submit',e=>{if(e.target.id==='api-form')C.reset()},true);
@@ -534,7 +561,7 @@ globalThis.rvMedia=(()=>{
  },true);
  sheet.addEventListener('input',e=>{
   const t=e.target;e.stopPropagation();
-  if(t.dataset.crop){adjust(session,t.dataset.crop,+t.value);t.nextElementSibling.textContent=t.value+' %'}
+  if(t.dataset.crop&&session.tab!=='back'){adjust(session,t.dataset.crop,+t.value);t.nextElementSibling.textContent=t.value+' %'}
  });
  sheet.addEventListener('change',e=>{
   e.stopPropagation();const s=session,t=e.target;
@@ -549,5 +576,5 @@ globalThis.rvMedia=(()=>{
   if(session&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
  },true);
  sheet.addEventListener('keydown',e=>e.stopPropagation());
- return {version:'3.2',diff,open};
+ return {version:'3.3',diff,open,preference};
 })();

@@ -57,7 +57,7 @@ const rvVitrine=(()=>{
  function art(w,index=w.cover,load='lazy'){
   const g=group(w.k),pic=picture(w,index),[title,rarity]=meta(w),name=nameOf(w);
   const num=w.serial;
-  return `<span class="h3-scale"><span class="h3-art ${num?'h3-legacy metal-'+Math.min(4,num):'h3-'+g+' insignia-'+w.id+' level-'+w.level}">${validImg(pic.poster)?`<img alt="" loading="${load}" style="${posterStyle(pic)}" src="${e(pic.poster)}">`:`<span class="h3-placeholder">${icon(g,74)}</span>`}
+  return `<span class="h3-scale"><span class="h3-art ${num?'h3-legacy metal-'+Math.min(4,num):'h3-'+g+' insignia-'+w.id+' level-'+w.level}">${validImg(pic.poster)?`<img alt="" loading="${load}" style="${posterStyle(pic)}" ${rv33Image(pic.poster)}>`:`<span class="h3-placeholder">${icon(g,74)}</span>`}
    <span class="h3-veil"></span>${ornament}
    <span class="h3-sigil">${num?'Nº '+number(num):icon(g,19)}</span>
    <span class="h3-emblem">${icon(num===1?'crown':num?g:w.id,20)}</span>

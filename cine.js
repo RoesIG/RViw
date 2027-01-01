@@ -1,11 +1,11 @@
 'use strict';
 // RViw 3.1 · La composición visual se deriva de la ficha. Nunca modifica su puntuación.
 globalThis.rvCinema=(()=>{
- const version='3.2';
+ const version='3.3';
  const prefs=(lib=store)=>lib.archive?.prefs?.cine||{};
  const on=()=>prefs().mode!=='classic';
  const intensity=()=>prefs().intensity??70;
- const active=()=>on()&&intensity()>0;
+ const active=()=>on()&&(intensity()>0||Object.values(prefs().levels||{}).some(n=>n>0));
  const key=(kind,id)=>(kind==='collection'?'c:':kind==='actor'?'a:':kind==='character'?'p:':'w:')+id;
  const item=(kind,id)=>prefs().items?.[key(kind,id)]||{};
  function fallback(kind,id){
@@ -40,7 +40,12 @@ globalThis.rvCinema=(()=>{
   if(p===undefined)return;
   const check=b=>{if(!b)throw Error('Los ajustes de apariencia de la copia están incompletos. Se mantiene la biblioteca actual.')};
   check(isObject(p)&&['classic','cinema'].includes(p.mode)&&Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=100&&isObject(p.items));
+  if(p.levels!=null)check(isObject(p.levels)&&Object.entries(p.levels).every(([k,v])=>['home','read','top','album','inside'].includes(k)&&Number.isInteger(v)&&v>=0&&v<=100));
   for(const [k,x] of Object.entries(p.items)){
+   if(x?.cuts!=null)check(isObject(x.cuts)&&Object.entries(x.cuts).every(([role,r])=>['home','read','top','album','inside','quick'].includes(role)&&isObject(r)&&['x','y','w','h'].every(k=>Number.isFinite(r[k])&&r[k]>=0&&r[k]<=1)&&r.w>0&&r.h>0&&r.x+r.w<=1.0001&&r.y+r.h<=1.0001));
+   if(x?.source!=null)check(['auto','character','work','manual','none'].includes(x.source));
+   for(const a of ['roleId','workId'])if(x?.[a]!=null)check(typeof x[a]==='string'&&x[a].length<450);
+   if(x?.topHidden!=null)check(typeof x.topHidden==='boolean');
    check(/^[cwap]:./.test(k)&&isObject(x));
    if(x.tint!=null)check(/^#[0-9a-f]{6}$/i.test(x.tint));
    if(x.finish!=null)check(['classic','matte','metal','auto'].includes(x.finish));
@@ -89,7 +94,7 @@ globalThis.rvCinema=(()=>{
  }
  const landscape='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3"/><circle cx="8" cy="9.2" r="1.65"/><path d="m3 17 4-3 3.5 2.5 5.5-6 5.5 6"/></svg>';
  function button(kind,id,mini=false){
-  const label=kind==='character'?'Fondo del Top':kind==='actor'?'Retrato':kind==='collection'?'Imágenes y sagas':'Imágenes';
+  const label=kind==='character'?'Fondo del Top':kind==='actor'?'Retrato y fondo':kind==='collection'?'Imágenes y sagas':'Imágenes';
   return `<button type="button" class="btn small outline cv-open ${mini?'cv-mini':''}" data-cv-open="${kind}" data-cv-id="${esc(id)}" title="${label}" aria-label="${label}">${landscape}${mini?'':label}</button>`;
  }
  // Caché corta, acotada y volátil. Nunca se exportan resultados de búsquedas ni credenciales.
@@ -109,6 +114,11 @@ globalThis.rvCinema=(()=>{
   }
  }
  function request(path,query={},signal){
+  if(globalThis.rvVault&&/^(?:movie|tv|person)\/\d+\/(?:season\/\d+\/episode\/\d+\/)?images$/.test(path))
+   return rvVault.catalogue(path,query,()=>remoteRequest(path,query,signal),signal);
+  return remoteRequest(path,query,signal);
+ }
+ function remoteRequest(path,query={},signal){
   if(!connected())return Promise.reject(Error('Configura TMDB en Ajustes para consultar imágenes en línea.'));
   const k=path+'?'+JSON.stringify(query);
   const prev=cache.get(k);
@@ -160,7 +170,7 @@ globalThis.rvCinema=(()=>{
  }
  function layer(role,id){
   if((role==='album'||role==='quick')&&item('collection',id).ambience===false)return '';
-  return active()?`<span aria-hidden="true" class="cv-layer cv-${role}" data-cv-layer="${role}" data-cv-key="${esc(id)}"></span>`:'';
+  return active()&&(globalThis.rvFocus?.level(role)??1)>0?`<span aria-hidden="true" class="cv-layer cv-${role}" data-cv-layer="${role}" data-cv-key="${esc(id)}"></span>`:'';
  }
  function sample(im){
   try{
@@ -179,7 +189,8 @@ globalThis.rvCinema=(()=>{
    return {color:W?[R,G,B].map(x=>Math.round(35+200*x/norm)).join(' '):'',legible:total>11&&lit/total>.26};
   }catch{return {color:'',legible:false}}
  }
- function load(src,anonymous=true){
+ function load(src,anonymous=true){return globalThis.rvVault?rvVault.load(src,plain):plain(src,anonymous)}
+ function plain(src,anonymous=true){
   return new Promise((resolve,reject)=>{
    const im=new Image();
    const cors=anonymous&&src.startsWith('https:');
@@ -188,7 +199,7 @@ globalThis.rvCinema=(()=>{
    const done=()=>{im.onload=im.onerror=null;clearTimeout(timer)};
    const timer=setTimeout(()=>{done();im.removeAttribute('src');reject(Error('Tiempo de espera agotado.'))},9000);
    im.onload=()=>{done();resolve(im)};
-   im.onerror=()=>{done();if(cors)load(src,false).then(resolve,reject);else reject(Error('No se pudo abrir la imagen.'))};
+   im.onerror=()=>{done();if(cors)plain(src,false).then(resolve,reject);else reject(Error('No se pudo abrir la imagen.'))};
    im.src=src;
   });
  }
@@ -200,7 +211,7 @@ globalThis.rvCinema=(()=>{
  function fade(el,im){
   const old=Array.from(el.children);
   el.append(im);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){old.forEach(o=>o.remove());return}
+  if(im.rvWarm||matchMedia('(prefers-reduced-motion: reduce)').matches){old.forEach(o=>o.remove());return}
   const an=im.animate([{opacity:0},{opacity:1}],{duration:440,easing:'ease-out'});
   an.finished.catch(()=>{}).finally(()=>old.forEach(o=>o.remove()));
  }
@@ -210,19 +221,20 @@ globalThis.rvCinema=(()=>{
   if(state.get(el)?.stamp===stamp)return;
   const record={stamp};state.set(el,record);
   const parent=el.parentElement,alive=()=>el.isConnected&&state.get(el)===record&&active();
-  const remote=!!(e&&validId(e.tmdbId)&&connected());
-  const needLogo=prefs().logos!==false&&(role==='read'||role==='home')&&!v.text;
+  const remote=!!(e&&validId(e.tmdbId)&&(connected()||globalThis.rvVault));
+  const needLogo=prefs().logos!==false&&(role==='read'||role==='home'||role==='inside'&&parent.classList.contains('right'))&&!v.text;
   const data=remote&&(!v.back||needLogo&&!v.logo)?images(e).catch(()=>null):Promise.resolve(null);
   async function display(options){
    for(const opt of options){
     if(!alive())return false;
     if(!opt||!image(opt.url)||opt.url===e?.poster)continue;
-    if(el.lastElementChild?.getAttribute('src')===opt.url&&el.dataset.saved===JSON.stringify(opt.view||{}))return true;
+    if(el.lastElementChild?.rvOriginal===opt.url&&el.dataset.saved===JSON.stringify(opt.view||{}))return true;
     try{
      const im=await load(opt.url);
      if(!alive())return false;
      if(!opt.view&&im.naturalWidth/im.naturalHeight<1.18)continue;
-     frame(im,'back',opt.view);
+     const cut=c&&(!e||a.fixed||opt===a.back)?a.cuts?.[role]:v.cuts?.[role];
+     if(cut&&globalThis.rvFocus)rvFocus.apply(im,cut);else frame(im,'back',opt.view);
      const {color}=sample(im);
      parent.style.setProperty('--cv-rgb',color||'145 97 202');
      el.dataset.saved=JSON.stringify(opt.view||{});
@@ -255,7 +267,7 @@ globalThis.rvCinema=(()=>{
    }
   }
   async function logo(){
-   const title=$(role==='home'?'.rv210-featured-info>strong':'.rv1-info>h2',parent);
+   const title=$(role==='home'?'.rv210-featured-info>strong':role==='inside'?'h2.title':'.rv1-info>h2',parent);
    if(!title||!e)return;
    const auto=v.logo?[]:ranked(await data,'logo',true).filter(i=>!i.iso_639_1||i.iso_639_1==='es'||i.iso_639_1==='en'&&e.title.trim().toLowerCase()===e.originalTitle?.trim().toLowerCase());
    for(const opt of v.logo?[v.logo]:auto.slice(0,2)){
@@ -266,7 +278,7 @@ globalThis.rvCinema=(()=>{
      const r=im.naturalWidth/im.naturalHeight;
      if(!v.logo&&(!sample(im).legible||r<1.25||Math.min(title.clientWidth,r*(role==='read'?76:59))<Math.min(118,Math.max(67,e.title.length*4))))continue;
      frame(im,'logo',opt.view);im.className='cv-logo';if(v.logo)im.dataset.custom='yes';
-     title.title=e.title;title.classList.add('cv-titled');title.append(im);return;
+     title.querySelectorAll(".cv-logo").forEach(x=>x.remove());title.title=e.title;title.classList.add('cv-titled');title.append(im);return;
     }catch{}
    }
   }
@@ -282,23 +294,23 @@ globalThis.rvCinema=(()=>{
   const next=new Set($$('[data-cv-layer]'));
   for(const el of tracked)if(!next.has(el))observer?.unobserve(el);
   for(const el of next)if(!tracked.has(el)){
-   if(observer)observer.observe(el);else paint(el,context(el));
+   if(observer&&el.dataset.cvLayer==='read')observer.observe(el);else paint(el,context(el));
   }
   tracked=next;
-  globalThis.rvIdentity?.sync();
+  globalThis.rvFocus?.sync();globalThis.rvIdentity?.sync();
  }
  let defer;
  function turn(){
   clearTimeout(defer);const el=$('.cv-album');if(!el)return;
   state.delete(el);
-  defer=setTimeout(()=>{if(el.isConnected)paint(el,context(el))},85);
+  defer=setTimeout(()=>{if(el.isConnected)paint(el,context(el))},16);
  }
  function clearQuick(q){
   $('.cv-quick',q)?.remove();q.classList.remove('cv-lit');q.style.removeProperty('--cv-rgb');sync();
  }
  function quick(c,q){
   clearQuick(q);
-  if(active()){q.insertAdjacentHTML('afterbegin',layer('quick',c.id));sync()}
+  if(active()){q.style.removeProperty('--binding');globalThis.rvFocus?.binding(q,c);q.insertAdjacentHTML('afterbegin',layer('quick',c.id));sync()}
  }
  return {version,sample,fallback,forget,prefs,on,active,intensity,key,item,validId,connected,image,url,view,validate,write,vis,button,landscape,request,images,reset,ranked,members,collectionSource,load,frame,layer,sync,turn,quick,clearQuick};
 })();

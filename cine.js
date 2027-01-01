@@ -1,7 +1,7 @@
 'use strict';
 // RViw 3.1 · La composición visual se deriva de la ficha. Nunca modifica su puntuación.
 globalThis.rvCinema=(()=>{
- const version='3.3.1';
+ const version='3.3.2';
  const prefs=(lib=store)=>lib.archive?.prefs?.cine||{};
  const on=()=>prefs().mode!=='classic';
  const intensity=()=>prefs().intensity??70;
@@ -42,7 +42,12 @@ globalThis.rvCinema=(()=>{
   check(isObject(p)&&['classic','cinema'].includes(p.mode)&&Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=100&&isObject(p.items));
   if(p.levels!=null)check(isObject(p.levels)&&Object.entries(p.levels).every(([k,v])=>['home','read','top','album','inside'].includes(k)&&Number.isInteger(v)&&v>=0&&v<=100));
   for(const [k,x] of Object.entries(p.items)){
-   if(x?.cuts!=null)check(isObject(x.cuts)&&Object.entries(x.cuts).every(([role,r])=>['home','read','top','album','inside','quick'].includes(role)&&isObject(r)&&['x','y','w','h'].every(k=>Number.isFinite(r[k])&&r[k]>=0&&r[k]<=1)&&r.w>0&&r.h>0&&r.x+r.w<=1.0001&&r.y+r.h<=1.0001));
+   if(x?.cuts!=null)check(isObject(x.cuts)&&Object.entries(x.cuts).every(([role,r])=>['home','read','top','album','inside','quick'].includes(role)&&isObject(r)&&['x','y','w','h'].every(k=>Number.isFinite(r[k])&&r[k]>=0&&r[k]<=1)&&r.w>0&&r.h>0&&r.x+r.w<=1.0001&&r.y+r.h<=1.0001
+    &&(r.flip===undefined||typeof r.flip==='boolean')
+    &&(r.zoom===undefined||Number.isFinite(r.zoom)&&r.zoom>=50&&r.zoom<=300)
+    &&(r.area===undefined||Number.isFinite(r.area)&&r.area>=20&&r.area<=100)
+    &&[r.spanX,r.spanY].every(n=>n===undefined||Number.isFinite(n)&&n>=1&&n<=2)
+    &&['X','Y'].every(axis=>r['offset'+axis]===undefined||Number.isFinite(r['offset'+axis])&&Math.abs(r['offset'+axis])<=((r['span'+axis]||1)-1)/2+.00001)));
    if(x?.source!=null)check(['auto','character','work','manual','none'].includes(x.source));
    for(const a of ['roleId','workId'])if(x?.[a]!=null)check(typeof x[a]==='string'&&x[a].length<450);
    if(x?.topHidden!=null)check(typeof x.topHidden==='boolean');
@@ -50,7 +55,7 @@ globalThis.rvCinema=(()=>{
    if(x.tint!=null)check(/^#[0-9a-f]{6}$/i.test(x.tint));
    if(x.finish!=null)check(['classic','matte','metal','auto'].includes(x.finish));
    if(x.ambience!=null)check(typeof x.ambience==='boolean');
-   for(const f of ['back','logo','original'])if(x[f])check((image(x[f].url)||f==='original'&&x[f].url==='')&&(!x[f].view||isObject(x[f].view)));
+   for(const f of ['back','logo','original'])if(x[f])check((image(x[f].url)||f==='original'&&x[f].url==='')&&(!x[f].view||(isObject(x[f].view)&&(x[f].view.flip===undefined||typeof x[f].view.flip==='boolean'))));
    if(x.links)check(Array.isArray(x.links)&&x.links.every(l=>l&&validId(l.id)&&typeof l.name==='string'&&(!l.back||image(l.back))&&(!l.cover||image(l.cover))));
   }
  }
@@ -208,7 +213,8 @@ globalThis.rvCinema=(()=>{
  function frame(im,f,v){
   const a=view(f,v);
   im.style.objectFit=a.mode;im.style.objectPosition=a.x+'% '+a.y+'%';
-  im.style.transformOrigin=a.x+'% '+a.y+'%';im.style.transform='scale('+a.zoom/100+')';
+  im.style.scale=a.flip?'-1 1':'none';
+  im.style.transformOrigin=a.flip?'50% 50%':a.x+'% '+a.y+'%';im.style.transform='scale('+a.zoom/100+')';
  }
  function fade(el,im){
   const old=Array.from(el.children);
@@ -233,17 +239,19 @@ globalThis.rvCinema=(()=>{
    for(const opt of options){
     if(!alive())return false;
     if(!opt||!image(opt.url)||opt.url===e?.poster)continue;
-    if(el.lastElementChild?.rvOriginal===opt.url&&el.dataset.saved===JSON.stringify(opt.view||{}))return true;
+    const cuts=c&&(!e||a.fixed||opt===a.back)?a.cuts:v.cuts;
+    const cut=role==='inside'?(cuts===a.cuts&&c?cuts?.album:cuts?.inside||cuts?.album):cuts?.[role];
+    const layout=JSON.stringify([opt.view||{},cut]);
+    if(el.lastElementChild?.rvOriginal===opt.url&&el.dataset.saved===layout)return true;
     try{
-     const im=await load(opt.url);
+     const src=globalThis.rvVault&&!cut?rvVault.displayURL(opt.url):opt.url;
+     const im=await load(src);im.rvOriginal=opt.url;
      if(!await ready(im))return false;
      if(!opt.view&&im.naturalWidth/im.naturalHeight<1.18)continue;
-     const cuts=c&&(!e||a.fixed||opt===a.back)?a.cuts:v.cuts;
-     const cut=role==='inside'?(cuts===a.cuts&&c?cuts?.album:cuts?.inside||cuts?.album):cuts?.[role];
      if(cut&&globalThis.rvFocus)rvFocus.apply(im,cut);else frame(im,'back',opt.view);
      const {color}=sample(im);
      parent.style.setProperty('--cv-rgb',color||'145 97 202');
-     el.dataset.saved=JSON.stringify(opt.view||{});
+     el.dataset.saved=layout;
      if(paper)el.replaceChildren(im);else fade(el,im);parent.classList.add('cv-lit');return true;
     }catch{}
    }

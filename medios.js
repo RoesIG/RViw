@@ -5,9 +5,15 @@ globalThis.rvVault=(()=>{
  const dbName='RViw-Medios-33:'+scope;
  let cap=readLimit(),opening,broken=false,generation=0,active=0,queue=[],writes=Promise.resolve(),job=null,notice='';
  const mem=new Map(),pending=new Map(),keys=new Map(),recent=new Map(),seen=new Set(),waiting=new WeakMap();
- const failures=new Map();
+ const failures=new Map(),tiles=new Map(),tileJobs=new Map(),decoded=new Map();
+ const compact=()=>innerWidth<=740||navigator.connection?.saveData===true;
+ const displayURL=u=>compact()?u.replace('/t/p/w1280/','/t/p/w780/'):u;
+ const counter='@rv332.bytes';
+ // Solo la galería usa este búfer temporal. No desplaza fondos ni portadas guardadas.
+ const capacity=()=>compact()?2:4;
+
  window.addEventListener('online',()=>failures.clear());
- const metrics={web:0,meta:0,hits:0,disk:0,joined:0,errors:0};
+ const metrics={web:0,meta:0,hits:0,disk:0,joined:0,errors:0,thumbs:0,reused:0,skipped:0,slow:0};
  const network=/^https:\/\/image\.tmdb\.org\/t\/p\/(original|[wh]\d+)\/([a-zA-Z0-9_.-]+\.(?:webp|png|jpe?g|avif))$/i;
  const key=u=>network.exec(u)?.[2];
  const codec=u=>{const s=network.exec(u)?.[1];return s==='original'?9999:+s?.slice(1)||0};
@@ -35,21 +41,53 @@ globalThis.rvVault=(()=>{
   return serial(async()=>{
    if(gen!==generation)return;
    await tx(['indice','archivos','listas'],'readwrite',(idx,files,lists)=>{
-    const all=idx.getAll();
-    all.onsuccess=()=>{
+    // El total y los archivos se modifican en la misma transacción entre pestañas.
+    // Las instalaciones previas inicializan el total una sola vez, sin migrar la biblioteca.
+    const count=lists.get(counter),old=id?idx.get(id):null;
+    const start=()=>{
      if(gen!==generation)return;
-     const now=Date.now();
-     const rows=all.result.filter(i=>i.id!==id);let bytes=meta?.size||0;
-     for(const row of rows){bytes+=row.size;if(keys.has(row.id)&&keys.get(row.id)>row.at){row.at=keys.get(row.id);idx.put(row,row.id)}}
-     keys.clear();
-     if(bytes>cap*MB||rows.length>=2200){
-      rows.sort((a,b)=>a.at-b.at);
-      while(rows.length&&(bytes>cap*MB||rows.length>=2200)){
-       const row=rows.shift();bytes-=row.size;idx.delete(row.id);(row.list?lists:files).delete(row.id);
+     const existing=old?.result,bytes=count.result;
+     if(meta&&existing?.width>meta.width)return;
+     const projected=bytes-(existing?.size||0)+(meta?.size||0);
+     const limit=cap*MB,now=Date.now();
+     const commit=total=>{
+      if(gen!==generation)return;
+      if(meta){idx.put({id,at:now,...meta},id);(meta.list?lists:files).put(data,id)}
+      lists.put(total,counter);
+     };
+     if(Number.isFinite(bytes)&&projected>=0&&projected<=limit&&id){
+      commit(projected);
+      // Actualiza usos en lotes pequeños. El índice completo solo se consulta al recortar.
+      if(keys.size>=32){
+       for(const [other,at] of keys){
+        if(other===id)continue;
+        const q=idx.get(other);q.onsuccess=()=>{if(q.result&&q.result.at<at)idx.put({...q.result,at},other)};
+       }
+       keys.clear();
       }
+      return;
      }
-     if(meta&&meta.size<=cap*MB){idx.put({id,at:now,...meta},id);(meta.list?lists:files).put(data,id)}
+     const all=idx.getAll();
+     all.onsuccess=()=>{
+      if(gen!==generation)return;
+      const rows=all.result.filter(i=>i.id!==id);let total=meta?.size||0;
+      for(const row of rows){
+       total+=row.size;
+       if(keys.get(row.id)>row.at){row.at=keys.get(row.id);idx.put(row,row.id)}
+      }
+      keys.clear();
+      if(total>limit){
+       rows.sort((a,b)=>a.at-b.at);
+       // Se reserva un margen para evitar un barrido por cada descarga al llegar al límite.
+       for(const row of rows){
+        if(total<=limit*.96)break;
+        total-=row.size;idx.delete(row.id);(row.list?lists:files).delete(row.id);
+       }
+      }
+      commit(total);
+     };
     };
+    (old||count).onsuccess=start;
    })
   })
  }
@@ -57,26 +95,89 @@ globalThis.rvVault=(()=>{
  function keep(map,k,v,max){map.delete(k);map.set(k,v);while(map.size>max)map.delete(map.keys().next().value)}
  function release(rec){
   if(!rec)return;
-  const url=rec.url;setTimeout(()=>URL.revokeObjectURL(url),1500);
+  const url=rec.url;decoded.delete(url);setTimeout(()=>URL.revokeObjectURL(url),1500);
  }
  function retain(id,blob,width){
+  if(tiles.has(id)){release(tiles.get(id));tiles.delete(id)}
   const old=mem.get(id);
   if(old&&old.width>=width)return old;
   release(old);
   const rec={url:URL.createObjectURL(blob),width,size:blob.size};mem.delete(id);mem.set(id,rec);
   let total=0;for(const it of mem.values())total+=it.size;
-  while(mem.size>48||total>18*MB&&mem.size>1){const [k,x]=mem.entries().next().value;mem.delete(k);release(x);total-=x.size}
+  while(mem.size>(compact()?25:48)||total>(compact()?8:18)*MB&&mem.size>1){const [k,x]=mem.entries().next().value;mem.delete(k);release(x);total-=x.size}
   return rec;
  }
  function pump(){
-  while(active<4&&queue.length){
+  while(active<capacity()&&queue.length){
    const task=queue.shift();
-   if(task.signal?.aborted||task.gen!==generation){task.fail(new DOMException('Cancelado','AbortError'));continue}
+   if(task.signal?.aborted||task.gen!==generation||task.needed&&!task.needed()){metrics.skipped++;task.fail(new DOMException('Cancelado','AbortError'));continue}
    active++;task.start().then(task.ok,task.fail).finally(()=>{active--;pump()})
   }
  }
- function limited(start,signal,gen){
-  return new Promise((ok,fail)=>{queue.push({start,signal,gen,ok,fail});pump()})
+ function limited(start,signal,gen,priority=signal?2:0,needed=null){
+  return new Promise((ok,fail)=>{
+   const task={start,signal,gen,priority,needed,ok,fail};
+   const i=queue.findIndex(x=>x.priority>priority);
+   if(i<0)queue.push(task);else queue.splice(i,0,task);
+   pump();
+  })
+ }
+ async function download(u,signal,gen,priority,needed){
+  return limited(async()=>{
+   const ctrl=new AbortController(),stop=()=>ctrl.abort(),tid=setTimeout(stop,11000);
+   signal?.addEventListener('abort',stop,{once:true});
+   const start=performance.now();
+   try{
+    metrics.web++;if(needed)metrics.thumbs++;
+    const response=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});
+    if(!response.ok)throw Error('Imagen no disponible');
+    const b=await response.blob();
+    if(!/^image\/(jpeg|jpg|png|webp|avif)/.test(b.type)||!b.size||b.size>18*MB)throw Error('Formato no disponible');
+    return b;
+   }finally{
+    clearTimeout(tid);signal?.removeEventListener('abort',stop);
+    if(performance.now()-start>=1200)metrics.slow++;
+   }
+  },signal,gen,priority,needed)
+ }
+ // Una miniatura sin elegir permanece un rato en memoria. Si ya hay una copia local
+ // se lee esa misma imagen. Al cerrar la galería se omiten las peticiones en espera.
+ async function thumbnail(u,im,gen){
+  const id=key(u),width=codec(u);
+  const live=()=>im.isConnected&&im.dataset.rv33Src===u&&gen===generation;
+  const ready=mem.get(id)||tiles.get(id);
+  if(ready&&ready.width>=width){metrics.hits++;return ready}
+  if(pending.has(id)){
+   try{const full=await pending.get(id);if(full.width>=width)return full}catch{}
+  }
+  if(tileJobs.has(id)){
+   const other=tileJobs.get(id);other.requests.add(live);metrics.joined++;
+   try{return await other.task}catch(e){if(e.name==='AbortError'&&live())return thumbnail(u,im,gen);throw e}
+  }
+  const requests=new Set([live]),needed=()=>Array.from(requests).some(check=>check());
+  const task=(async()=>{
+   const prior=await get('archivos',id);
+   if(!needed())throw new DOMException('Cancelado','AbortError');
+   if(mem.has(id))return mem.get(id);
+   let blob;
+   if(prior){metrics.disk++;blob=prior.blob}
+   else{
+    if(navigator.onLine===false||failures.get('thumb:'+id)>Date.now())throw Error('Miniatura no disponible');
+    try{blob=await download(u,null,gen,1,needed)}
+    catch(e){if(e.name!=='AbortError'&&gen===generation){metrics.errors++;keep(failures,'thumb:'+id,Date.now()+20000,250)}throw e}
+   }
+   if(!needed())throw new DOMException('Cancelado','AbortError');
+   if(mem.has(id))return mem.get(id);
+   const rec={url:URL.createObjectURL(blob),blob,width:prior?.width||width,size:blob.size};
+   release(tiles.get(id));tiles.delete(id);tiles.set(id,rec);
+   let total=0;for(const it of tiles.values())total+=it.size;
+   while(tiles.size>(compact()?15:32)||total>(compact()?2:5)*MB&&tiles.size>1){
+    const [k,r]=tiles.entries().next().value;tiles.delete(k);total-=r.size;release(r)
+   }
+   return rec;
+  })();
+  tileJobs.set(id,{task,requests});
+  try{return await task}finally{if(tileJobs.get(id)?.task===task)tileJobs.delete(id)}
  }
  async function fetchPhoto(u,id,width,signal,gen){
   const prior=await get('archivos',id);
@@ -85,25 +186,18 @@ globalThis.rvVault=(()=>{
    metrics.disk++;touch(id);return {...retain(id,prior.blob,prior.width),warm:true}
   }
   // Evita insistir al cambiar de vista si el servidor acaba de rechazar la misma imagen.
-  if(navigator.onLine===false||failures.get(id)>Date.now()){
+  const tile=tiles.get(id);
+  if((!tile||tile.width<width)&&(navigator.onLine===false||failures.get(id)>Date.now())){
    if(prior)return {...retain(id,prior.blob,prior.width),warm:true};
    throw Error('Imagen temporalmente no disponible');
   }
   try{
-   const blob=await limited(async()=>{
-    const ctrl=new AbortController(),stop=()=>ctrl.abort(),tid=setTimeout(stop,11000);
-    signal?.addEventListener('abort',stop,{once:true});
-    try{
-     metrics.web++;
-     const response=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});
-     if(!response.ok)throw Error('Imagen no disponible');
-     const b=await response.blob();
-     if(!/^image\/(jpeg|jpg|png|webp|avif)/.test(b.type)||!b.size||b.size>18*MB)throw Error('Formato no disponible');
-     return b;
-    }finally{clearTimeout(tid);signal?.removeEventListener('abort',stop)}
-   },signal,gen);
+   const blob=tile?.width>=width?tile.blob:await download(u,signal,gen);
    if(gen!==generation||signal?.aborted)throw new DOMException('Cancelado','AbortError');
-   const rec=retain(id,blob,width);storeData(id,{blob,width},{size:blob.size,width},gen);return rec;
+   const storedWidth=tile?.blob===blob?tile.width:width;
+   const rec=retain(id,blob,storedWidth);
+   storeData(id,{blob,width:storedWidth},{size:blob.size,width:storedWidth},gen);
+   return rec;
   }catch(e){
    if(e.name==='AbortError'&&(gen!==generation||signal?.aborted))throw e;
    if(gen===generation)keep(failures,id,Date.now()+20000,250);
@@ -131,7 +225,27 @@ globalThis.rvVault=(()=>{
  async function load(u,plain){
   const id=key(u),cached=warm(u);
   let item,im;
-  try{item=await obtain(u);im=await plain(item.url,false)}
+  try{
+   item=await obtain(u);
+   const rec=decoded.get(item.url);
+   if(rec&&rec.image.complete&&rec.image.naturalWidth>0){
+    im=rec.image.cloneNode(false);
+    // Algunos motores cargan la referencia del clon de forma asíncrona.
+    if(!im.complete||!im.naturalWidth)await im.decode();
+    decoded.delete(item.url);decoded.set(item.url,rec);metrics.reused++;
+   }else{
+    im=await plain(item.url,false);
+    const budget=(compact()?7:22)*MB,bytes=4*im.naturalWidth*im.naturalHeight;
+    if(id&&bytes>0&&bytes<=budget&&mem.get(id)?.url===item.url){
+     const image=im.cloneNode(false);
+     decoded.set(item.url,{image,bytes});
+     let total=0;for(const it of decoded.values())total+=it.bytes;
+     while(total>budget||decoded.size>(compact()?4:10)){
+      const [k,r]=decoded.entries().next().value;decoded.delete(k);total-=r.bytes;
+     }
+    }
+   }
+  }
   catch(e){
    if(!id||e.name!=='TypeError'||navigator.onLine===false)throw e;
    im=await plain(u,false);
@@ -181,7 +295,10 @@ globalThis.rvVault=(()=>{
   if(!im.isConnected||!key(u)||waiting.get(im)===u)return;
   waiting.set(im,u);
   try{
-   const file=await obtain(u);
+   const gallery=!!im.closest('.cv-tiles,.cv-result,.cv-sagapic');
+   const small=compact()&&!im.closest('.cv-stage')&&im.clientWidth>0&&im.clientWidth<=160;
+   const target=small?displayURL(u).replace('/t/p/w500/','/t/p/w342/'):u;
+   const file=gallery?await thumbnail(u,im,gen):await obtain(target);
    if(im.isConnected&&im.dataset.rv33Src===u){im.loading='eager';im.src=file.url}
   }catch(e){
    if(im.isConnected&&im.dataset.rv33Src===u&&gen===generation){
@@ -200,11 +317,11 @@ globalThis.rvVault=(()=>{
  }
  new MutationObserver(records=>{for(const r of records){for(const e of r.removedNodes)scan(e,false);for(const e of r.addedNodes)scan(e,true)}}).observe(document.body,{subtree:true,childList:true});
  async function clear(){
-  generation++;job?.abort();mem.forEach(release);mem.clear();failures.clear();recent.clear();seen.clear();keys.clear();C.reset();
+  generation++;job?.abort();tiles.forEach(release);tiles.clear();decoded.clear();tileJobs.clear();pending.clear();inflight.clear();mem.forEach(release);mem.clear();failures.clear();recent.clear();seen.clear();keys.clear();C.reset();
   await serial(()=>tx(['archivos','listas','indice'],'readwrite',(...stores)=>{stores.forEach(s=>s.clear())}));
  }
  const stats=async()=>{await writes;const rows=await tx(['indice'],'readonly',i=>i.getAll()).catch(()=>null)||[];
-  return {count:rows.filter(x=>!x.list).length,bytes:rows.reduce((n,r)=>n+r.size,0),rows,active,cap,...metrics}};
+  return {count:rows.filter(x=>!x.list).length,bytes:rows.reduce((n,r)=>n+r.size,0),rows,active,cap,temporary:tiles.size,frames:decoded.size,...metrics}};
  const mb=n=>(n/MB).toLocaleString('es-CL',{maximumFractionDigits:1})+' MB';
 
 
@@ -229,7 +346,7 @@ globalThis.rvVault=(()=>{
   return `<section class="panel mm33"><div class="m33-head"><h3>Almacenamiento multimedia</h3>${btn('refresh','Actualizar')}</div>
    <div class="m33-line"><b id="mm33-used">Consultando espacio…</b><label>Límite <select id="mm33-cap">${limits.map(x=>`<option value="${x}" ${cap===x?'selected':''}>${x} MB</option>`).join('')}</select></label></div>
    <progress id="mm33-size" value="0" max="100"></progress>
-   <p class="small-text">Se guardan copias locales de imágenes de TMDB. Cuando se alcanza el límite se retiran las menos usadas. Tus archivos propios, encuadres y Legado quedan aparte.</p>
+   <p class="small-text">RViw guarda copias locales de las imágenes de TMDB que usas. Las miniaturas que exploras en la galería se mantienen temporalmente en memoria. Cuando se alcanza el límite se retiran las menos usadas. Tus archivos propios, encuadres y Legado quedan aparte.</p>
    <div class="actions">${btn('prepare','Preparar imágenes de la biblioteca')}${btn('clear','Limpiar caché')}</div>
    <div role="status" id="mm33-progress"></div>
    <details><summary>Diagnóstico multimedia</summary><div id="mm33-details"></div><p class="small-text">Desde que abriste RViw. Se cuentan las solicitudes del motor multimedia y las imágenes reutilizadas. Actualiza para tomar otra muestra.</p></details></section>`
@@ -242,7 +359,7 @@ globalThis.rvVault=(()=>{
   const x=await stats();if(!dom('.mm33'))return;
   dom('#mm33-used').textContent=broken?'Solo memoria temporal':mb(x.bytes)+' · '+rvPlural(x.count,'imagen','imágenes');
   dom('#mm33-size').value=100*x.bytes/(cap*MB);
-  dom('#mm33-details').innerHTML=[['Imágenes solicitadas',x.web],['Consultas de imágenes',x.meta],['Reutilizaciones en memoria',x.hits+x.joined],['Lecturas locales',x.disk],['Descargas activas',active],['Fallos de descarga',x.errors]].map(([s,n])=>`<span>${s}<b>${n}</b></span>`).join('');
+  dom('#mm33-details').innerHTML=[['Imágenes solicitadas',x.web],['Consultas de imágenes',x.meta],['Reutilizaciones en memoria',x.hits+x.joined],['Lecturas locales',x.disk],['Imágenes reutilizadas ya abiertas',x.reused],['Miniaturas temporales',x.temporary],['Descargas de galería',x.thumbs],['En espera descartadas',x.skipped],['Descargas de más de 1,2 s',x.slow],['Descargas activas',active],['Fallos de descarga',x.errors]].map(([s,n])=>`<span>${s}<b>${n}</b></span>`).join('');
   dom('#mm33-progress').innerHTML=progress||esc(notice);
   for(const el of document.querySelectorAll('.mm33 [data-m33=prepare],.mm33 [data-m33=clear],#mm33-cap'))el.disabled=!!job||broken;
  }
@@ -310,6 +427,6 @@ globalThis.rvVault=(()=>{
   cap=n;try{localStorage.setItem(dbName,String(n))}catch{}
   readyPlan=null;announce('');await storeData(null,null,null,generation);refresh();
  });
- return {version:'3.3',attr,load,obtain,warm,catalogue,refresh,clear,stats,panel,key,plan};
+ return {version:'3.3.2',attr,load,obtain,warm,displayURL,catalogue,refresh,clear,stats,panel,key,plan};
 })();
 

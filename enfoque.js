@@ -89,17 +89,26 @@ globalThis.rvFocus=(()=>{
  function apply(im,r){
   if(!r||!r.w||!r.h)return;
   im.classList.add('f33-cut');
-  Object.assign(im.style,{position:'absolute',width:100/r.w+'%',height:100/r.h+'%',maxWidth:'none',maxHeight:'none',left:-100*r.x/r.w+'%',top:-100*r.y/r.h+'%',right:'auto',bottom:'auto',objectFit:'cover',objectPosition:'center',transform:'none'});
+  // El área real se mantiene dentro de la fuente. El espacio adicional se
+  // representa por separado y se funde con el color del destino.
+  const w=r.spanX||r.w,h=r.spanY||r.h;
+  const x=r.x+(r.offsetX||0)-(w-r.w)/2,y=r.y+(r.offsetY||0)-(h-r.h)/2;
+  const edge='transparent,black 14%,black 86%,transparent';
+  Object.assign(im.style,{position:'absolute',width:100/w+'%',height:100/h+'%',maxWidth:'none',maxHeight:'none',
+   left:-100*x/w+'%',top:-100*y/h+'%',right:'auto',bottom:'auto',objectFit:'cover',objectPosition:'center',
+   transform:'none',transformOrigin:'center',scale:r.flip?'-1 1':'none',
+   maskImage:[r.spanX&&'linear-gradient(to right,'+edge+')',r.spanY&&'linear-gradient(to bottom,'+edge+')'].filter(Boolean).join(',')||'none',maskComposite:'intersect'});
  }
  function rect(aspect,source,zoom=1,x=.5,y=.5){
-  const w=Math.min(1,aspect/source)/zoom,h=Math.min(1,source/aspect)/zoom;
-  return {w,h,x:clamp(x-w/2,0,1-w),y:clamp(y-h/2,0,1-h)};
+  const ax=Math.min(1,aspect/source)/zoom,ay=Math.min(1,source/aspect)/zoom;
+  const w=Math.min(1,ax),h=Math.min(1,ay);
+  return {w,h,x:clamp(x-w/2,0,1-w),y:clamp(y-h/2,0,1-h),...(ax>1?{spanX:ax}:{}),...(ay>1?{spanY:ay}:{})};
  }
  const shapes=new Map();
  function target(s,role){
   if(role==='top'){
    const field=s.character||s.actor?'rvRank':'id';
-   return Array.from(document.querySelectorAll('#main :is(.rv-rank,.top-rank)')).find(el=>el.dataset[field]===s.id)
+   return Array.from(document.querySelectorAll('#main :is(.rv-rank,.top-rank)')).find(el=>el.dataset[field]===(s.memberId||s.id))
   }
   return document.querySelector('.cv-'+role)?.parentElement
  }
@@ -147,10 +156,11 @@ globalThis.rvFocus=(()=>{
   if(role!=='top'||innerWidth<=760||!C.image(img?.url))previous?.remove();
   else previous?.setAttribute('aria-busy','true');
   const data=s.data, own=data.cuts||={};
-  body.innerHTML=`<div class="f33-row"><label for="f33-where">Destino</label><select id="f33-where">${roles.map(k=>`<option value="${k}" ${role===k?'selected':''}>${k==='album'?'Página izquierda':labels[k]}</option>`).join('')}</select></div>
+  body.innerHTML=`<div class="f33-row"><label for="f33-where">Destino</label><select id="f33-where">${roles.map(k=>`<option value="${k}" ${role===k?'selected':''}>${k==='album'?'Página izquierda':labels[k]}</option>`).join('')}</select>${img?.url?`<button type="button" class="btn small outline flip332" id="f33-flip" aria-pressed="false" title="Invertir horizontalmente" aria-label="Invertir horizontalmente"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 1v18" stroke-dasharray="2 2"/><path d="M7 4v12H1zM13 4v12h6z"/></svg> Invertir</button>`:''}</div>
    ${role==='top'&&!s.actor&&!s.character?`<label class="cv-tick"><input type="checkbox" id="f33-hide" ${data.topHidden?'checked':''}> Sin fondo en este Top</label>`:''}
-   ${img?.url?`<div class="f33-row"><label for="f33-zoom">Zoom</label><input id="f33-zoom" type="range" data-crop="zoom" min="100" max="400" step="1"><output></output></div>
-   <div class="f33-tip"><small>Arrastra el área o su esquina. Usa las flechas para afinar.</small><button type="button" class="btn small ghost" id="f33-auto">Restablecer</button></div>
+   ${img?.url?`<div class="f33-row"><label for="f33-zoom">Zoom</label><input id="f33-zoom" type="range" data-crop="zoom" min="50" max="300" step="1" disabled><output></output></div>
+   <div class="f33-row"><label for="f33-area">Selección</label><input id="f33-area" type="range" min="20" max="100" step="1" disabled><output></output></div>
+   <div class="f33-tip"><small>Arrastra el marco o su esquina. Afina con las flechas.</small><button type="button" class="btn small ghost" id="f33-auto">Restablecer</button></div>
    <div class="f33-live" inert aria-hidden="true"></div>`:''}`;
   body.querySelector('#f33-where').onchange=e=>{s.where=e.target.value;rerender()};
   const hide=body.querySelector('#f33-hide');
@@ -177,37 +187,71 @@ globalThis.rvFocus=(()=>{
    }
    live(s,role,sample,copy,aspect);
    const prev=own[role]||(role==='inside'&&own.album)||(role==='top'&&s.autoCut),base=rect(aspect,source);
-   let selected=prev?rect(aspect,source,clamp(Math.min(base.w/prev.w,base.h/prev.h),1,4),prev.x+prev.w/2,prev.y+prev.h/2):base;
-   function show(save=false){
-    const r=selected;
-    Object.assign(box.style,{top:100*r.y+'%',left:100*r.x+'%',width:100*r.w+'%',height:100*r.h+'%'});
-    apply(copy,r);
-    slider.value=Math.round(base.w/r.w*100);slider.nextElementSibling.textContent=slider.value+' %';
-    if(save){own[role]={...r};change()}
+   const area=body.querySelector('#f33-area'),flip=body.querySelector('#f33-flip');
+   // Conserva los encuadres antiguos, también los de hasta 400 %.
+   const older=prev?clamp(100/Math.max(prev.w,prev.h),100,400):100;
+   let z=prev?.zoom??Math.min(300,older),size=prev?.area??(older>300?30000/older:100),mirror=!!prev?.flip;
+   const factor=()=>Math.min(1,z/100);
+   const centerX=r=>r.x+(r.offsetX||0)+r.w/2,centerY=r=>r.y+(r.offsetY||0)+r.h/2;
+   function selectAt(x,y){
+    const r=rect(aspect,source,z/size,x,y);
+    // Con el zoom alejado también se puede mover la selección en el espacio
+    // sobrante, sin sacar el marco del lienzo ni perder parte de la fotografía.
+    function shift(extent,center){
+     const room=Math.max(0,Math.min(extent-1,1/factor()-extent)/2);
+     return clamp(center-.5,-room,room);
+    }
+    if(r.spanX)r.offsetX=shift(r.spanX,x);
+    if(r.spanY)r.offsetY=shift(r.spanY,y);
+    return r;
    }
-   const zoom=z=>{selected=rect(aspect,source,clamp(z,1,4),selected.x+selected.w/2,selected.y+selected.h/2);show(true)};
-   slider.oninput=()=>zoom(slider.value/100);
+   let selected=prev?selectAt(centerX(prev),centerY(prev)):selectAt(.5,.5);
+   slider.disabled=area.disabled=false;
+   const virtual=v=>.5+(v-.5)*factor();
+   function show(save=false){
+    const r={...selected,zoom:z,area:size,flip:mirror};
+    const k=factor();
+    im.style.transform='scale('+(mirror?-k:k)+','+k+')';
+    const w=r.spanX||r.w,h=r.spanY||r.h;
+    Object.assign(box.style,{top:100*virtual(centerY(r)-h/2)+'%',left:100*virtual(centerX(r)-w/2)+'%',width:100*w*k+'%',height:100*h*k+'%'});
+    apply(copy,r);
+    const tip=body.querySelector('.f33-tip small');
+    tip.textContent=r.spanX||r.spanY?'Los bordes se funden con el fondo. Reduce la selección para llenarla.':'Arrastra el marco o su esquina. Afina con las flechas.';
+    flip.setAttribute('aria-pressed',String(mirror));
+    slider.value=Math.round(z);area.value=Math.round(size);
+    for(const t of [slider,area])t.nextElementSibling.textContent=t.value+' %';
+    if(save){own[role]=r;change()}
+   }
+   const update=()=>{
+    selected=selectAt(centerX(selected),centerY(selected));
+    show(true);
+   };
+   slider.oninput=()=>{z=+slider.value;update()};
+   area.oninput=()=>{size=+area.value;update()};
+   flip.onclick=()=>{mirror=!mirror;selected=selectAt(1-centerX(selected),centerY(selected));show(true)};
    body.querySelector('#f33-auto').onclick=()=>{delete own[role];if(role==='inside')delete own.album;change();rerender()};
-   function move(x,y){selected={...selected,x:clamp(x,0,1-selected.w),y:clamp(y,0,1-selected.h)};show(true)}
+   function move(x,y){selected=selectAt(x,y);show(true)}
    box.onkeydown=e=>{
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!dir)return;
     e.preventDefault();const delta=e.shiftKey?.025:.003;
-    move(selected.x+dir[0]*delta,selected.y+dir[1]*delta);
+    move(centerX(selected)+dir[0]*delta,centerY(selected)+dir[1]*delta);
    };
    stage.onpointerdown=e=>{
     if(e.button!==0)return;
     e.preventDefault();const bounds=stage.getBoundingClientRect();
-    const x=(e.clientX-bounds.left)/bounds.width,y=(e.clientY-bounds.top)/bounds.height;
+    const project=n=>.5+(n-.5)/factor();
+    const x=project((e.clientX-bounds.left)/bounds.width),y=project((e.clientY-bounds.top)/bounds.height);
     const scale=e.target.tagName==='B';
-    if(!box.contains(e.target))move(x-selected.w/2,y-selected.h/2);
-    const initial={...selected};box.focus({preventScroll:true});stage.setPointerCapture(e.pointerId);
+    if(!box.contains(e.target))move(x,y);
+    const initial={...selected,area:size};box.focus({preventScroll:true});stage.setPointerCapture(e.pointerId);
     stage.onpointermove=ev=>{
      if(ev.pointerId!==e.pointerId)return;
-     const dx=(ev.clientX-e.clientX)/bounds.width,dy=(ev.clientY-e.clientY)/bounds.height;
+     const dx=(ev.clientX-e.clientX)/bounds.width/factor(),dy=(ev.clientY-e.clientY)/bounds.height/factor();
      if(scale){
-      const size=clamp((initial.w+dx)*.7/base.w+(initial.h+dy)*.3/base.h,.25,1);
-      selected=rect(aspect,source,1/size,initial.x+base.w*size/2,initial.y+base.h*size/2);show(true);
-     }else move(initial.x+dx,initial.y+dy)
+      const delta=(dx*base.w+dy*base.h)/(base.w*base.w+base.h*base.h);
+      size=clamp(Math.round(initial.area+z*delta),20,100);
+      selected=selectAt(centerX(initial)+(size-initial.area)*base.w/z/2,centerY(initial)+(size-initial.area)*base.h/z/2);show(true);
+     }else move(centerX(initial)+dx,centerY(initial)+dy)
     };
     stage.onlostpointercapture=()=>{stage.onpointermove=null};
    };
@@ -250,6 +294,6 @@ globalThis.rvFocus=(()=>{
    if(el?.clientHeight)shapes.set(({actors:'actor',characters:'character',collections:'collection'})[UI.topType]||'work',el.clientWidth*(innerWidth<=760?.67:.46)/el.clientHeight);
   }
  }
- return {version:'3.3.1',editor,apply,sourceControls,works,resolve,options,level,levels,setting,remember,restore,rect,binding,sync};
+ return {version:'3.3.2',editor,apply,sourceControls,works,resolve,options,level,levels,setting,remember,restore,rect,binding,sync};
 })();
 

@@ -54,7 +54,13 @@ globalThis.rvIdentity=(()=>{
   }catch{}
  }
  function memberSource(m,t){
-  return t.type==='actor'?source('actor',rvActor(m.ref)):t.type==='character'?source('character',characterById(m.ref)):source('work',byId(m.ref));
+  // En la lista personalizada la variante es el personaje elegido, incluso cuando
+  // se acaba de ocultar o reordenar la variante anterior. El Top oficial es independiente.
+  if(t.type==='actor'){
+   const info=rvMemberInfo(t,m);
+   return info.variants.length?source('character',info.photo):source('actor',info.photo);
+  }
+  return t.type==='character'?source('character',characterById(m.ref)):source('work',byId(m.ref));
  }
  function select(x){
   const el=x.el;
@@ -167,23 +173,37 @@ globalThis.rvIdentity=(()=>{
    <div class="id32-plinth" inert>${collectionSpot(obj)}</div>
    <div><h3>Identidad del álbum</h3><p class="small-text">La misma cubierta en Inicio y Colecciones. Los acabados son estáticos.</p>
    <label>Color de la cubierta<select id="id32-color"><option value="auto">Desde la portada</option><option value="manual" ${d.tint?'selected':''}>Personalizado</option></select></label>
-   <label id="id32-tint">Color personalizado<input type="color" value="${esc(d.tint||'#8761c6')}"></label>
+   <div id="id32-tint">${qualityColorControl(d.tint||'#8761c6','tint','album')}</div>
    <label>Acabado<select id="id32-surface">${Object.entries({auto:'Automático',classic:'Clásico',matte:'Mate',metal:'Metálico'}).map(([k,v])=>`<option value="${k}" ${(d.finish||'auto')===k?'selected':''}>${v}</option>`).join('')}</select></label>
    <label class="cv-tick"><input id="id32-ambience" type="checkbox" ${d.ambience===false?'':'checked'}> Ambientación de este álbum</label>
-   <p class="small-text">El acabado automático es mate. El color une la cubierta con el lomo interior. Puedes apagar el ambiente solo para este álbum.</p></div></div>`;
+   <p class="small-text">El color se aplica a la cubierta, el lomo y las esquinas de las páginas. El acabado automático es mate.</p></div></div>`;
   const panel=body.firstElementChild,box=panel.querySelector('.case-art'),color=panel.querySelector('#id32-color'),picker=panel.querySelector('#id32-tint input'),finish=panel.querySelector('#id32-surface'),toggle=panel.querySelector('#id32-ambience');
+  const wrap=panel.querySelector('#id32-tint'),shell=wrap.firstElementChild,field=shell.querySelector('.quality-color-picker');
   let sampled='';
+  // Se comparte el selector HSV, RGB y hexadecimal de RViw. La única escritura
+  // se realiza al pulsar Guardar cambios en el editor.
+  qualityColorPickerOpen(shell);
+  field.querySelector('.quality-color-actions').remove();
+  shell.querySelector('.quality-color-trigger').remove();
   function draw(){
    book(box,obj,d);box.style.removeProperty('--ink32');
    if(toggle.checked)paint(box,color.value==='manual'?rgb(picker.value):sampled);
-   picker.parentElement.hidden=color.value!=='manual';picker.disabled=color.disabled=!toggle.checked;
+   wrap.hidden=color.value!=='manual'||!toggle.checked;color.disabled=!toggle.checked;
   }
-  if(C.image(obj.cover))C.load(obj.cover).then(im=>{if(panel.isConnected){sampled=getTone(im);draw()}}).catch(()=>{});
-  draw();
-  panel.addEventListener('input',()=>{
+  function update(){
    if(color.value==='manual')d.tint=picker.value;else delete d.tint;
    d.finish=finish.value;d.ambience=toggle.checked;draw();dirty(s);
+  }
+  field.onAlbumColor=hex=>{if(picker.value!==hex){picker.value=hex;update()}};
+  field.addEventListener('input',rvPickerInput);
+  field.addEventListener('keydown',rvPickerKeys);
+  field.addEventListener('click',ev=>{
+   const opt=ev.target.closest('.quality-color-preset');if(!opt)return;
+   field._hsv=qualityColorRgbToHsv(qualityColorHexToRgb(opt.dataset.color));qualityColorPickerSync(field);
   });
+  if(C.image(obj.cover))C.load(obj.cover).then(im=>{if(panel.isConnected){sampled=getTone(im);draw()}}).catch(()=>{});
+  draw();
+  for(const control of [color,finish,toggle])control.addEventListener('input',update);
  }
  function spectrum(scores){
   if(!scores.length||!C.active())return '';
@@ -198,5 +218,5 @@ globalThis.rvIdentity=(()=>{
   const rows=items.filter(e=>validImg(e.poster)).slice(0,3);
   return rows.length?`<span class="id32-films" aria-hidden="true">${rows.map(e=>`<i>${poster(e)}</i>`).join('')}</span>`:'';
  }
- return {version:'3.3.1',getTone,tint,qualityLimit,cardLimit,works,charImage,sync,design,spectrum,covers};
+ return {version:'3.3.2',getTone,tint,qualityLimit,cardLimit,works,charImage,sync,design,spectrum,covers};
 })();

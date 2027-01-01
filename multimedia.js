@@ -19,7 +19,7 @@ globalThis.rvMedia=(()=>{
      <div class="cv-modes" role="group" aria-label="Aspecto de RViw">
      ${['cinema','classic'].map((m,i)=>`<button type="button" class="cv-choice" data-cv-mode="${m}" aria-pressed="${C.on()===!i}">
       <span class="cv-example" aria-hidden="true"><img ${rv33Image(posterURL)} alt=""><i></i></span>
-      <span>${i?'Modo clásico':'Cinematográfica'}<small>RViw ${i?'3.0':'3.3.1'}</small></span><span class="cv-check">${icon('check',15)}</span></button>`).join('')}</div>
+      <span>${i?'Modo clásico':'Cinematográfica'}<small>RViw ${i?'3.0':'3.3.2'}</small></span><span class="cv-check">${icon('check',15)}</span></button>`).join('')}</div>
     <p class="small-text" id="cv-mode-note">${modeNote()}</p></div>
     <div class="cv-config"><div class="cv-level"><label for="cv-level">Intensidad general</label><output for="cv-level">${C.intensity()} %</output></div>
     <input id="cv-level" type="range" min="0" max="100" step="5" value="${C.intensity()}" ${C.on()?'':'disabled'}>
@@ -68,7 +68,7 @@ globalThis.rvMedia=(()=>{
   message('Cambios sin guardar');
  }
  const hint=s=>!C.active()||s.tab==='logo'&&C.prefs().logos===false?'Esa imagen está oculta con tu configuración actual.':'';
- function open(kind,id){
+ function open(kind,id,memberId){
   const character=kind==='character';
   const obj=character?characterById(id):kind==='actor'?rvActor(id):kind==='collection'?collectionById(id):byId(id);
   if(!obj||session)return;
@@ -80,7 +80,7 @@ globalThis.rvMedia=(()=>{
   if(actor)cover.inherit=!store.actorMeta?.some(a=>a.id===id&&a.poster);
   if(kind==='work')cover.customized=!!obj.posterCustomized;
   const defaults={...data,cuts:structuredClone(data.cuts||{}),links:(data.links||[]).map(l=>({...l}))};
-  Object.assign(s,{id,obj,album,actor,character,primary,tab:character?'back':primary,cover,original:cover,data:defaults,lookups:new Map(),
+  Object.assign(s,{id,obj,memberId,album,actor,character,primary,tab:character?'back':primary,cover,original:cover,data:defaults,lookups:new Map(),
    tabs:character?['back']:actor?['profile','back']:album?['cover','back','design','links']:['poster','back','logo'],
    source:'',sagas:new Map(),files:[],limit:18,changed:false,results:[],serial:0});
   if(album)s.works=C.members(obj);
@@ -127,11 +127,12 @@ globalThis.rvMedia=(()=>{
    ${wide&&(s.actor||s.character)?'<div class="f33-source"></div>':''}${s.album||s.character||s.actor&&wide?`<div class="cv-source">${sources.length?`<select id="cv-source" aria-label="Origen de las imágenes">${sources.map(([k,t])=>`<option value="${esc(k)}" ${k===s.source?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}${s.album?act('sagas',s.data.links.length?'Ver sagas':'Vincular saga'):''}</div>`:''}
    <div class="cv-caption" role="status"></div><div id="cv-gallery" tabindex="0" aria-label="Galería de imágenes" class="cv-tiles ${wide||logo?'cv-land':''}"></div>
    <div class="cv-next" hidden>${act('more','Mostrar más','outline','aria-controls="cv-gallery"')}<span class="cv-left-count"></span></div>
-   <p class="small-text cv-tip">${esc(!isMain&&hint(s)|| (s.character?'Automático usa la obra de su interpretación más valorada. Este fondo es independiente de sus retratos.':s.album?'Vincular deja intactos el nombre, las portadas elegidas y el orden de tus obras.':s.actor&&wide?'Selecciona un personaje o una obra como referencia. Al elegir una fotografía concreta se activa Personalizado.':s.actor?'El retrato se aplica al actor. Tus personajes y las imágenes de Legado se conservan.':wide?'Al elegir un fondo fijo también se usará en Inicio, incluso al ver nuevos capítulos.':logo?'Si falta un logotipo legible, la ficha muestra el título escrito.':'El encuadre se conserva en la biblioteca y en las fichas.'))}</p>
+   <p class="small-text cv-tip">${esc(!isMain&&hint(s)|| (s.memberId?'Este es el fondo del personaje. También se usa en los Tops personalizados donde elijas esta variante.':s.character?'Automático usa la obra de su interpretación más valorada. Este fondo es independiente de sus retratos.':s.album?'Vincular deja intactos el nombre, las portadas elegidas y el orden de tus obras.':s.actor&&wide?'Selecciona un personaje o una obra como referencia. Al elegir una fotografía concreta se activa Personalizado.':s.actor?'El retrato se aplica al actor. Tus personajes y las imágenes de Legado se conservan.':wide?'Al elegir un fondo fijo también se usará en Inicio, incluso al ver nuevos capítulos.':logo?'Si falta un logotipo legible, la ficha muestra el título escrito.':'El encuadre se conserva en la biblioteca y en las fichas.'))}</p>
    </section></div>`;
   preview(s);populate(s);
  }
  function preview(s){
+  s.drawID=(s.drawID||0)+1;
   const f=s.tab,stage=find('.cv-stage'),controls=find('.cv-controls');
   if(f==='back'&&s.kind==='work'&&!s.where&&UI.page==='top')s.where='top';
   const obj=current(s),available=C.image(obj?.url);
@@ -154,7 +155,7 @@ globalThis.rvMedia=(()=>{
   const labelText=logo&&s.data.text?'Solo título':auto?'Automático':f===s.primary&&s.cover.url===s.original.url?'Actual':'Selección';
   const label=auto&&wide&&s.obj.type==='tv'?'Automático · serie o capítulo':labelText;
   const control=(key,text,min,max)=>`<label><span>${text}</span><input type="range" min="${min}" max="${max}" data-crop="${key}" value="${v[key]}"><output>${v[key]} %</output></label>`;
-  controls.innerHTML=`<div class="cv-crophead"><b>${label}</b>${available?`<select id="cv-fit" aria-label="Encuadre"><option value="contain">Completa</option><option value="cover" ${v.mode==='cover'?'selected':''}>Rellenar</option></select>${act('center','Centrar','ghost')}`:''}</div>${available?control('zoom','Zoom',100,200)+control('x','Horizontal',0,100)+control('y','Vertical',0,100):''}`;
+  controls.innerHTML=`<div class="cv-crophead"><b>${label}</b>${available?`<select id="cv-fit" aria-label="Encuadre"><option value="contain">Completa</option><option value="cover" ${v.mode==='cover'?'selected':''}>Rellenar</option></select>${act('flip','Invertir','outline',`aria-label="Invertir horizontalmente" title="Invertir horizontalmente" aria-pressed="${!!v.flip}"`)}${act('center','Restablecer','ghost')}`:''}</div>${available?control('zoom','Zoom',50,300)+control('x','Horizontal',0,100)+control('y','Vertical',0,100):''}`;
   for(const el of sheet.querySelectorAll('[data-cv-act="choose"]'))el.setAttribute('aria-pressed',String(s.files[+el.dataset.i]?.url===obj?.url));
  }
  function choose(s,src,view){
@@ -404,7 +405,8 @@ globalThis.rvMedia=(()=>{
    if(s.kind==='work'&&UI.posterEditor&&s.coverChanged){UI.posterEditor=false;UI.posterDraft=null}
    const content=$('#modal-layer .modal'),top=content?.scrollTop;
    render();
-   if(s.character)renderCharacterProfile(s.id);
+   if(s.memberId&&rvTop())rvMemberProfile(rvTop(),rvMember(rvTop(),s.memberId));
+   else if(s.character)renderCharacterProfile(s.id);
    else if(s.actor)rvActorProfile(s.id);
    else if(s.kind==='work'&&UI.detail?.id===s.id)renderDetailModal();
    const next=$('#modal-layer .modal');if(top&&next)next.scrollTop=top;
@@ -524,6 +526,9 @@ globalThis.rvMedia=(()=>{
     const src=s.files[+b.dataset.i]?.url;if(src)choose(s,src);return;
    }
    case 'more':s.limit+=18;thumbs(s,'',true);return;
+   case 'flip':{
+    const on=!current(s)?.view?.flip;adjust(s,'flip',on);b.setAttribute('aria-pressed',String(on));return;
+   }
    case 'center':{
     const v=current(s);if(v?.url)choose(s,v.url,{mode:C.view(s.tab,v.view).mode,x:50,y:50,zoom:100});return;
    }
@@ -544,7 +549,7 @@ globalThis.rvMedia=(()=>{
  }
  document.addEventListener('click',event=>{
   const btn=event.target.closest('button');if(!btn||btn.disabled||session)return;
-  if(btn.dataset.cvOpen)open(btn.dataset.cvOpen,btn.dataset.cvId);
+  if(btn.dataset.cvOpen)open(btn.dataset.cvOpen,btn.dataset.cvId,btn.dataset.cvMember);
   if(btn.dataset.cvMode)preference({mode:btn.dataset.cvMode});
   if(btn.dataset.cvAct==='metadata')metadata();
   if(btn.dataset.cvAct==='backup')rvDownloadLegacy('rview-before-metadata-31').catch(e=>toast(e.message));
@@ -589,5 +594,5 @@ globalThis.rvMedia=(()=>{
   if(session&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
  },true);
  sheet.addEventListener('keydown',e=>e.stopPropagation());
- return {version:'3.3.1',diff,open,preference};
+ return {version:'3.3.2',diff,open,preference};
 })();

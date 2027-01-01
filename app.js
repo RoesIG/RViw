@@ -2641,4 +2641,4 @@ async function rv225ImpressionAction(action,button){
 }
 
 // Permite detectar una actualización parcial antes de abrir la biblioteca.
-globalThis.rvCoreVersion='3.3';
+globalThis.rvCoreVersion='3.3.1';

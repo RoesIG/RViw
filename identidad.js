@@ -62,7 +62,7 @@ globalThis.rvIdentity=(()=>{
    const group=el.dataset.action==='open-collection';
    return source(group?'collection':'work',group?collectionById(el.dataset.id):byId(el.dataset.id));
   }
-  const id=el.dataset.rvRank||el.dataset.stageMember;
+  const id=el.dataset.rvRank;
   if(UI.topType==='custom'){
    const t=rvTop(),m=t&&rvMember(t,id);
    return m?memberSource(m,t):{};
@@ -157,7 +157,8 @@ globalThis.rvIdentity=(()=>{
   }
   if(UI.page!=='top'||rvFocus.level('top')===0)return;
   const actors=UI.topType==='actors'?new Map(rvActors().map(a=>[a.id,a])):null;
-  for(const el of $$('#main .top-rank,#main .rv-rank,#main .rv222-stage-card'))observe(el,{actors});
+  // El podio usa sus propios retratos apilados. Solo se observan las filas de lista.
+  for(const el of $$('#main .top-rank,#main .rv-rank'))if(!el.closest('.rv222-stage'))observe(el,{actors});
  }
  function design(s,sheet,dirty){
   const body=sheet.querySelector('.cv-content'),obj={...s.obj,cover:s.cover.url,coverView:s.cover.view};
@@ -197,5 +198,5 @@ globalThis.rvIdentity=(()=>{
   const rows=items.filter(e=>validImg(e.poster)).slice(0,3);
   return rows.length?`<span class="id32-films" aria-hidden="true">${rows.map(e=>`<i>${poster(e)}</i>`).join('')}</span>`:'';
  }
- return {version:'3.3',getTone,tint,qualityLimit,cardLimit,works,charImage,sync,design,spectrum,covers};
+ return {version:'3.3.1',getTone,tint,qualityLimit,cardLimit,works,charImage,sync,design,spectrum,covers};
 })();

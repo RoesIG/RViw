@@ -1,6 +1,6 @@
 'use strict';
 globalThis.rvFocus=(()=>{
- const C=rvCinema, labels={home:'Inicio',read:'Fichas puntuadas',top:'Tops',album:'Exterior de álbumes',inside:'Interior de álbumes',quick:'Vista rápida'};
+ const C=rvCinema, labels={home:'Inicio',read:'Fichas puntuadas',top:'Tops',album:'Vista rápida',inside:'Página izquierda',quick:'Vista rápida'};
  const defaults={home:55,read:65,top:40,album:25,inside:45};
  const clamp=(v,min=0,max=1)=>Math.min(max,Math.max(min,v));
  const modes=['auto','character','work','manual','none'];
@@ -104,6 +104,7 @@ globalThis.rvFocus=(()=>{
   return document.querySelector('.cv-'+role)?.parentElement
  }
  function ratio(s,role){
+  if(role==='album')role='inside';
   const fraction=innerWidth<=760?.67:.46;
   const el=target(s,role),w=document.querySelector('#main').clientWidth;
   if(role==='top')return el?el.clientWidth*(innerWidth<=760?.67:.46)/el.clientHeight:shapes.get(s.kind)||Math.max(1,(w-65)*fraction/(s.actor||s.character?108:135));
@@ -128,7 +129,7 @@ globalThis.rvFocus=(()=>{
    box.style.height=Math.ceil(h*scale)+'px';return
   }
   const a=role==='top'?aspect/(innerWidth<=760?.67:.46):aspect;
-  box.style.height=Math.min(185,box.clientWidth/a)+'px';
+  box.style.height=Math.min(innerWidth>740?Math.max(70,Math.min(155,innerHeight*.145)):127,box.clientWidth/a)+'px';
   const title=titleOf(s.obj);
   box.innerHTML=`<span class="f33-canvas"><span class="f33-photo"></span><span class="f33-shade"></span><b>${esc(title)}</b>${s.obj.rating!=null?`<strong>${esc(String(s.obj.rating).replace('.',','))}</strong>`:''}</span>`;
   const card=box.firstChild;
@@ -138,13 +139,15 @@ globalThis.rvFocus=(()=>{
  const titleOf=obj=>obj.title||obj.name||'';
  function editor(s,sheet,img,change,rerender){
   const stage=sheet.querySelector('.cv-stage'),body=sheet.querySelector('.cv-controls');
-  stage.onpointerdown=null;stage.style.width='';stage.style.aspectRatio='';
-  sheet.querySelector('.f33-wide-preview')?.remove();
+  stage.onpointerdown=null;stage.style.width='';stage.style.aspectRatio='';stage.style.removeProperty('--frame-ratio');
+  const previous=sheet.querySelector('.f33-wide-preview');
   stage.classList.add('f33-stage');
-  const roles=s.actor||s.character?['top']:s.album?['album','quick','top']:['home','read','top','inside','album'];
+  const roles=s.actor||s.character?['top']:s.album?['album','quick','top']:['home','read','top','inside'];
   const role=s.where=roles.includes(s.where)?s.where:roles.includes('top')&&target(s,'top')?'top':roles[0];
+  if(role!=='top'||innerWidth<=760||!C.image(img?.url))previous?.remove();
+  else previous?.setAttribute('aria-busy','true');
   const data=s.data, own=data.cuts||={};
-  body.innerHTML=`<div class="f33-row"><label for="f33-where">Destino</label><select id="f33-where">${roles.map(k=>`<option value="${k}" ${role===k?'selected':''}>${labels[k]}</option>`).join('')}</select></div>
+  body.innerHTML=`<div class="f33-row"><label for="f33-where">Destino</label><select id="f33-where">${roles.map(k=>`<option value="${k}" ${role===k?'selected':''}>${k==='album'?'Página izquierda':labels[k]}</option>`).join('')}</select></div>
    ${role==='top'&&!s.actor&&!s.character?`<label class="cv-tick"><input type="checkbox" id="f33-hide" ${data.topHidden?'checked':''}> Sin fondo en este Top</label>`:''}
    ${img?.url?`<div class="f33-row"><label for="f33-zoom">Zoom</label><input id="f33-zoom" type="range" data-crop="zoom" min="100" max="400" step="1"><output></output></div>
    <div class="f33-tip"><small>Arrastra el área o su esquina. Usa las flechas para afinar.</small><button type="button" class="btn small ghost" id="f33-auto">Restablecer</button></div>
@@ -161,7 +164,7 @@ globalThis.rvFocus=(()=>{
    if(!ready())return;
    stage.replaceChildren(im);im.draggable=false;im.alt='Imagen completa';
    const source=im.naturalWidth/im.naturalHeight;
-   stage.style.aspectRatio=source;stage.style.width='min(100%, '+Math.max(120,source*Math.min(innerHeight*.29,285))+'px)';
+   stage.style.aspectRatio=source;stage.style.setProperty('--frame-ratio',source);stage.style.width='min(100%, '+Math.max(120,source*Math.min(innerHeight*.29,285))+'px)';
    const box=document.createElement('div');box.className='f33-selector';box.tabIndex=0;box.role='group';
    box.setAttribute('aria-label','Área visible. Arrastra o usa las flechas para mover el encuadre.');
    box.innerHTML='<i></i><b aria-hidden="true"></b>';stage.append(box);
@@ -169,10 +172,11 @@ globalThis.rvFocus=(()=>{
    if(role==='top'&&innerWidth>760){
     const wrap=document.createElement('div');wrap.className='f33-wide-preview';
     wrap.innerHTML='<span>Vista previa del Top</span>';wrap.append(sample);
-    sheet.querySelector('.cv-content').prepend(wrap)
+    if(previous?.isConnected)previous.replaceWith(wrap);
+    else sheet.querySelector('.cv-content').prepend(wrap)
    }
    live(s,role,sample,copy,aspect);
-   const prev=own[role]||(role==='top'&&s.autoCut),base=rect(aspect,source);
+   const prev=own[role]||(role==='inside'&&own.album)||(role==='top'&&s.autoCut),base=rect(aspect,source);
    let selected=prev?rect(aspect,source,clamp(Math.min(base.w/prev.w,base.h/prev.h),1,4),prev.x+prev.w/2,prev.y+prev.h/2):base;
    function show(save=false){
     const r=selected;
@@ -183,7 +187,7 @@ globalThis.rvFocus=(()=>{
    }
    const zoom=z=>{selected=rect(aspect,source,clamp(z,1,4),selected.x+selected.w/2,selected.y+selected.h/2);show(true)};
    slider.oninput=()=>zoom(slider.value/100);
-   body.querySelector('#f33-auto').onclick=()=>{delete own[role];change();rerender()};
+   body.querySelector('#f33-auto').onclick=()=>{delete own[role];if(role==='inside')delete own.album;change();rerender()};
    function move(x,y){selected={...selected,x:clamp(x,0,1-selected.w),y:clamp(y,0,1-selected.h)};show(true)}
    box.onkeydown=e=>{
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!dir)return;
@@ -208,7 +212,7 @@ globalThis.rvFocus=(()=>{
     stage.onlostpointercapture=()=>{stage.onpointermove=null};
    };
    show();
-  }).catch(()=>{if(ready())stage.textContent='Imagen no disponible.'});
+  }).catch(()=>{if(ready()){previous?.remove();stage.textContent='Imagen no disponible.'}});
  }
 
 
@@ -246,6 +250,6 @@ globalThis.rvFocus=(()=>{
    if(el?.clientHeight)shapes.set(({actors:'actor',characters:'character',collections:'collection'})[UI.topType]||'work',el.clientWidth*(innerWidth<=760?.67:.46)/el.clientHeight);
   }
  }
- return {version:'3.3',editor,apply,sourceControls,works,resolve,options,level,levels,setting,remember,restore,rect,binding,sync};
+ return {version:'3.3.1',editor,apply,sourceControls,works,resolve,options,level,levels,setting,remember,restore,rect,binding,sync};
 })();
 

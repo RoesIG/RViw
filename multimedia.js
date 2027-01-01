@@ -19,7 +19,7 @@ globalThis.rvMedia=(()=>{
      <div class="cv-modes" role="group" aria-label="Aspecto de RViw">
      ${['cinema','classic'].map((m,i)=>`<button type="button" class="cv-choice" data-cv-mode="${m}" aria-pressed="${C.on()===!i}">
       <span class="cv-example" aria-hidden="true"><img ${rv33Image(posterURL)} alt=""><i></i></span>
-      <span>${i?'Modo clásico':'Cinematográfica'}<small>RViw ${i?'3.0':'3.3'}</small></span><span class="cv-check">${icon('check',15)}</span></button>`).join('')}</div>
+      <span>${i?'Modo clásico':'Cinematográfica'}<small>RViw ${i?'3.0':'3.3.1'}</small></span><span class="cv-check">${icon('check',15)}</span></button>`).join('')}</div>
     <p class="small-text" id="cv-mode-note">${modeNote()}</p></div>
     <div class="cv-config"><div class="cv-level"><label for="cv-level">Intensidad general</label><output for="cv-level">${C.intensity()} %</output></div>
     <input id="cv-level" type="range" min="0" max="100" step="5" value="${C.intensity()}" ${C.on()?'':'disabled'}>
@@ -118,14 +118,15 @@ globalThis.rvMedia=(()=>{
   }
   if(!sources.some(([x])=>x===s.source))s.source=sources[0]?.[0]||'';
   find('.cv-content').innerHTML=`<div class="cv-workbench">
-   <section class="cv-left"><div class="cv-stage ${wide?'cv-wide':logo?'cv-mark':''}"></div>
+   <section class="cv-left"><div class="cv-fitbox"><div class="cv-stage ${wide?'cv-wide':logo?'cv-mark':''}"></div></div>
    <div class="cv-controls"></div>
-   ${s.album&&wide?`<div class="cv-albummode"><label for="cv-scene">Fondo del álbum abierto</label><select id="cv-scene"><option value="page">Cambia al pasar de obra</option><option value="fixed" ${s.data.fixed?'selected':''}>Fijo para toda la colección</option></select><p class="small-text">La vista rápida siempre usa el fondo de la colección.</p></div>`:''}
+   ${s.album&&wide?`<div class="cv-albummode"><label for="cv-scene">Fondo de la página izquierda</label><select id="cv-scene"><option value="page">Cambia al pasar de obra</option><option value="fixed" ${s.data.fixed?'selected':''}>Fijo para toda la colección</option></select><p class="small-text">La vista rápida usa el fondo de la colección.</p></div>`:''}
    </section>
    <section class="cv-browser"><div class="cv-tools">${act('upload',C.landscape+' Cargar imagen','outline')}<input type="file" accept="image/png,image/jpeg,image/webp" hidden id="cv-file">
    ${act('auto',isMain?'Restaurar original':'Automático','ghost')}${logo?act('text','Solo título','ghost'):''}</div>
    ${wide&&(s.actor||s.character)?'<div class="f33-source"></div>':''}${s.album||s.character||s.actor&&wide?`<div class="cv-source">${sources.length?`<select id="cv-source" aria-label="Origen de las imágenes">${sources.map(([k,t])=>`<option value="${esc(k)}" ${k===s.source?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}${s.album?act('sagas',s.data.links.length?'Ver sagas':'Vincular saga'):''}</div>`:''}
-   <div class="cv-caption" role="status"></div><div class="cv-tiles ${wide||logo?'cv-land':''}"></div>
+   <div class="cv-caption" role="status"></div><div id="cv-gallery" tabindex="0" aria-label="Galería de imágenes" class="cv-tiles ${wide||logo?'cv-land':''}"></div>
+   <div class="cv-next" hidden>${act('more','Mostrar más','outline','aria-controls="cv-gallery"')}<span class="cv-left-count"></span></div>
    <p class="small-text cv-tip">${esc(!isMain&&hint(s)|| (s.character?'Automático usa la obra de su interpretación más valorada. Este fondo es independiente de sus retratos.':s.album?'Vincular deja intactos el nombre, las portadas elegidas y el orden de tus obras.':s.actor&&wide?'Selecciona un personaje o una obra como referencia. Al elegir una fotografía concreta se activa Personalizado.':s.actor?'El retrato se aplica al actor. Tus personajes y las imágenes de Legado se conservan.':wide?'Al elegir un fondo fijo también se usará en Inicio, incluso al ver nuevos capítulos.':logo?'Si falta un logotipo legible, la ficha muestra el título escrito.':'El encuadre se conserva en la biblioteca y en las fichas.'))}</p>
    </section></div>`;
   preview(s);populate(s);
@@ -178,14 +179,26 @@ globalThis.rvMedia=(()=>{
   }
   find('.cv-crophead b').textContent='Selección';dirty(s);
  }
- function thumbs(s,msg=''){
+ function thumbs(s,msg='',append=false){
   const body=find('.cv-tiles'),f=s.tab;
   const files=s.files.slice(0,s.limit);
   find('.cv-caption').textContent=msg||(s.files.length?s.files.length+(s.files.length===1?' imagen disponible':' imágenes disponibles'):'No hay imágenes para esta selección.');
-  body.innerHTML=files.map((x,i)=>{
+  if(!append){body.replaceChildren();body.scrollTop=0}
+  const first=body.childElementCount,scroll=body.scrollTop,selected=current(s)?.url;
+  const html=files.slice(first).map((x,offset)=>{
+   const i=first+offset;
    const desc=x.label||[x.iso_639_1?.toUpperCase(),x.width&&x.height?x.width+' × '+x.height:''].filter(Boolean).join(' · ')||fields[f];
-   return `<button class="cv-pick" aria-pressed="${x.url===current(s)?.url}" data-cv-act="choose" data-i="${i}" title="${esc(desc)}" aria-label="${esc(fields[f]+' '+(i+1)+' · '+desc)}"><img src="${esc(x.thumb||x.url)}" decoding="async" loading="lazy" alt=""><span>${esc(x.label||x.iso_639_1?.toUpperCase()||'')}</span><i>${icon('check',14)}</i></button>`;
-  }).join('')+(files.length<s.files.length?act('more','Mostrar más','ghost'):'');
+   return `<button class="cv-pick" aria-pressed="${x.url===selected}" data-cv-act="choose" data-i="${i}" title="${esc(desc)}" aria-label="${esc(fields[f]+' '+(i+1)+' · '+desc)}"><img ${rv33Image(x.thumb||x.url)} decoding="async" loading="lazy" alt=""><span>${esc(x.label||x.iso_639_1?.toUpperCase()||'')}</span><i>${icon('check',14)}</i></button>`;
+  }).join('');
+  body.insertAdjacentHTML('beforeend',html);
+  const next=find('.cv-next'),left=s.files.length-files.length;
+  next.hidden=left===0;
+  find('.cv-left-count').textContent=left===1?'Queda 1 imagen':'Quedan '+left+' imágenes';
+  find('[data-cv-act=more]').setAttribute('aria-label','Mostrar más · '+left+' pendientes');
+  if(append){
+   if(!left)body.focus({preventScroll:true});
+   body.scrollTop=scroll;
+  }
  }
  const unique=files=>[...new Map(files.filter(x=>C.image(x.url)).map(x=>[x.url,x])).values()];
  async function populate(s){
@@ -510,7 +523,7 @@ globalThis.rvMedia=(()=>{
    case 'choose':{
     const src=s.files[+b.dataset.i]?.url;if(src)choose(s,src);return;
    }
-   case 'more':s.limit+=18;thumbs(s);return;
+   case 'more':s.limit+=18;thumbs(s,'',true);return;
    case 'center':{
     const v=current(s);if(v?.url)choose(s,v.url,{mode:C.view(s.tab,v.view).mode,x:50,y:50,zoom:100});return;
    }
@@ -576,5 +589,5 @@ globalThis.rvMedia=(()=>{
   if(session&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
  },true);
  sheet.addEventListener('keydown',e=>e.stopPropagation());
- return {version:'3.3',diff,open,preference};
+ return {version:'3.3.1',diff,open,preference};
 })();

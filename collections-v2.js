@@ -26,9 +26,11 @@ function rv20Current(c=collectionById(UI.collectionId)){if(!c)return 0;const i=(
 function rv20SetIndex(c,i){if(c?.slots?.[i])rv20Pages.set(c.id,c.slots[i].id);}
 function rv20Entry(c,i){const slot=c?.slots?.[i];if(!slot)return null;const e=byId(slot.entryId);return {slot,e,title:e?.title||slot.title||'Obra sin nombre'};}
 function rv20Page(c,i,side){const obj=rv20Entry(c,i);if(!obj)return '';const {slot,e,title}=obj;if(slot.type==='separator')return rv29Chapter(c,slot,i,side);const n=String(c.slots.slice(0,i+1).filter(s=>s.type!=='separator').length).padStart(2,'0'),auto=rv231Auto(e),score=auto!==null?rv231Short(auto):e&&hasScore(e)?fmtScore(e):'—';const art=e?poster(e):`<div class="poster-fallback">${esc(title)}</div>`;const marks=e?rv20Vis(e.badges):'';
-const inside=e&&globalThis.rvCinema&&rvCinema.item('collection',c.id).ambience!==false?rvCinema.layer('inside',e.id):'';
+const ambient=e&&globalThis.rvCinema&&rvCinema.item('collection',c.id).ambience!==false&&rvCinema.active();
+const inside=side==='left'&&ambient?rvCinema.layer('inside',e.id,c.id):'';
+const mark=side==='right'&&ambient&&rvCinema.prefs().logos!==false&&!rvCinema.item('work',e.id).text?` data-cv-layer="bookLogo" data-cv-key="${esc(e.id)}"`:'';
 if(side==='left')return `<div class="page left">${inside}<span class="chapter-label">${esc(c.name)} · ${n}</span><span class="album-cover-static">${art}</span><span class="folio">${String(i*2+1).padStart(2,'0')}</span></div>`;
-return `<div class="page right ${e?.type==='tv'?'rv27-series-page':''}">${inside}<span class="eyebrow">${esc(kindText(e?.type||slot.type))}${e?.year?' · '+esc(e.year):''}</span><h2 class="title">${esc(title)}</h2><div class="score-line"><span class="rv27-album-general">${e?.type==='tv'?'<span class="rv27-score-label">'+(auto!==null?'Promedio':'General')+'</span>':''}<span class="rv27-album-score-row"><span class="score score-tone-${scoreTone(e?.rating??rv231Rounded(auto))} ${e?.rating===10?'perfect':''}">${score}${rv224Impression(e)}${e?.rating===10?rv21Star():''}</span>${marks}</span></span>${auto===null?rv27AverageMarkup(e):''}</div><div class="line"></div>${rv27SeasonList(e,false)}${e?`<div class="merits">${meritList(e,'card')}</div>`:''}${slot.note?`<p class="view-status">${esc(slot.note)}</p>`:''}${e?`<p class="view-status">${e.watched?'Vista · '+(Number(e.watchCount)||0)+((Number(e.watchCount)||0)===1?' reproducción':' reproducciones'):e.pending?'Pendiente':'Sin valorar'}</p><button class="detail-btn" data-action="open-entry" data-id="${esc(e.id)}">Abrir ficha ↗</button>`:`<button class="detail-btn" data-action="link-slot" data-collection="${esc(c.id)}" data-slot="${esc(slot.id)}">Buscar ficha ↗</button>`}<span class="folio">${String(i*2+2).padStart(2,'0')}</span></div>`;}
+return `<div class="page right ${e?.type==='tv'?'rv27-series-page':''}"><span class="eyebrow">${esc(kindText(e?.type||slot.type))}${e?.year?' · '+esc(e.year):''}</span><h2 class="title"${mark}>${esc(title)}</h2><div class="score-line"><span class="rv27-album-general">${e?.type==='tv'?'<span class="rv27-score-label">'+(auto!==null?'Promedio':'General')+'</span>':''}<span class="rv27-album-score-row"><span class="score score-tone-${scoreTone(e?.rating??rv231Rounded(auto))} ${e?.rating===10?'perfect':''}">${score}${rv224Impression(e)}${e?.rating===10?rv21Star():''}</span>${marks}</span></span>${auto===null?rv27AverageMarkup(e):''}</div><div class="line"></div>${rv27SeasonList(e,false)}${e?`<div class="merits">${meritList(e,'card')}</div>`:''}${slot.note?`<p class="view-status">${esc(slot.note)}</p>`:''}${e?`<p class="view-status">${e.watched?'Vista · '+(Number(e.watchCount)||0)+((Number(e.watchCount)||0)===1?' reproducción':' reproducciones'):e.pending?'Pendiente':'Sin valorar'}</p><button class="detail-btn" data-action="open-entry" data-id="${esc(e.id)}">Abrir ficha ↗</button>`:`<button class="detail-btn" data-action="link-slot" data-collection="${esc(c.id)}" data-slot="${esc(slot.id)}">Buscar ficha ↗</button>`}<span class="folio">${String(i*2+2).padStart(2,'0')}</span></div>`;}
 function rv20Corner(c,i,d){return `<button type="button" class="corner ${d===1?'next':'prev'}" data-rv20-corner="${d}" aria-label="${d===1?'Siguiente página':'Página anterior'}" ${i+d<0||i+d>=c.slots.length?'disabled':''}><span>${d===1?'↶':'↷'}</span></button>`;}
 function rv20Book(c,i){return rv20Page(c,i,'left')+rv20Page(c,i,'right')+'<div class="crease"></div>'+rv20Corner(c,i,-1)+rv20Corner(c,i,1);}
 function rv228AlbumSlots(chars){
@@ -42,12 +44,134 @@ function rv20Bubble(c,i,side){
  `<button type="button" class="bubble" data-action="open-character" data-id="${esc(ch.id)}" data-work="${esc(e.id)}" style="--i:${j};--from:${side==='left'?'75px':'-75px'}" aria-label="Ver ${esc(ch.name)}"><span class="bubble-float ${ch.starred?'rv21-starred':''}"><span class="bubble-orb">${validImg(rv221AppearancePhoto(ch,e.id).poster)?poster({...rv221AppearancePhoto(ch,e.id),title:ch.name,posterView:rvBubbleView(rv221AppearancePhoto(ch,e.id))}):`<span class="initial">${esc(ch.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</span>`}</span>${ch.starred?'<span class="star rv21-star" role="img" aria-label="Estrella del personaje">★</span>':''}</span><strong>${esc(ch.name)}</strong></button>`).join('');
 }
 function rv20Management(){const html=rv20OriginalDetail();return `<div class="rv20-scope"><div class="actions" style="margin-bottom:12px"><button class="btn outline" data-rv20-manage="0">${svg('collection',16)} Volver al álbum</button>${globalThis.rvCinema?.button("collection",UI.collectionId)||""}</div>${html.replaceAll('class="collections-grid"','class="collections-grid archive-grid" data-sort-list="collection"')}</div>`;}
-renderCollectionDetail=function(){const c=collectionById(UI.collectionId);if(!c)return rv20OriginalDetail();if(rv20Manage)return rv20Management();const i=rv20Current(c),children=store.collections.filter(x=>x.parentId===c.id);return `<div class="rv20-scope rv20-album">${globalThis.rvCinema?.layer("album",c.id)||""}<div class="page-intro"><div class="actions"><button class="btn small outline" data-action="rv20-back">← Volver</button></div><div class="actions"><button class="btn outline" data-rv20-manage="1">${svg('settings',16)} Gestionar</button><button class="btn primary" data-action="add-slot" data-id="${esc(c.id)}">${svg('plus',16)} Añadir obra</button></div></div><header class="album-header"><div><div class="eyebrow">${esc(collectionTypeName(c.kind))} · ${esc(collectionMediaName(c))}</div><h2>${esc(c.name)}</h2></div><div class="summary score-tone-${scoreTone(averageCollection(c))}"><strong>${fmtAvg(averageCollection(c))}${averageCollection(c)===10?rv21Star():''}</strong>${rv20Vis(c.badges)}</div></header>${c.slots.length?`<div class="scene"><div class="bubbles left" id="rv20-left">${rv20Bubble(c,i,'left')}</div><div class="book-wrap"><div class="book" id="rv20-book">${rv20Book(c,i)}</div></div><div class="bubbles right" id="rv20-right">${rv20Bubble(c,i,'right')}</div></div>`:!children.length?`<div class="empty">${svg('film')}<strong>Sin obras</strong><button class="btn primary" data-action="add-slot" data-id="${esc(c.id)}">Añadir obra</button></div>`:''}${children.length?`<section class="collection-children" id="rv20-children"><h3>Subcolecciones</h3><div class="collections-grid archive-grid" data-sort-list="collection">${children.map(collectionTile).join('')}</div></section>`:''}</div>`;};
-function rv20CancelTurn(){rv20Turn=null;rv20Drag=null;rv227NextTurn=0;}
-function rv20StartTurn(d){const c=collectionById(UI.collectionId),b=$('#rv20-book');if(!c||!b||rv20Turn)return false;const i=rv20Current(c),target=i+d;if(target<0||target>=c.slots.length)return false;const oldSide=d===1?'right':'left',newSide=d===1?'left':'right',leaf=document.createElement('div');leaf.className='leaf '+(d===1?'forward':'backward');leaf.innerHTML=rv20Page(c,i,oldSide)+rv20Page(c,target,newSide);leaf.lastElementChild.classList.add('reverse');leaf.inert=true;b.querySelector('.page.'+oldSide).outerHTML=rv20Page(c,target,oldSide);b.append(leaf);b.classList.add('turning');globalThis.rvCinema?.sync();b.querySelectorAll('.corner').forEach(x=>x.tabIndex=-1);rv20Turn={c,b,d,i,target,leaf,p:0};return true;}
-function rv20Progress(p){if(!rv20Turn)return;const t=rv20Turn;t.p=Math.max(0,Math.min(1,p));t.leaf.style.transform=`rotateY(${-t.d*180*t.p}deg)`;t.leaf.style.setProperty('--shade',Math.sin(Math.PI*t.p)*.9);}
-function rv29Settle(t,commit,showBubbles=true){if(rv20Turn!==t)return;const index=commit?t.target:t.i;if(commit){rv20SetIndex(t.c,index);globalThis.rvCinema?.turn(t.c)}rv20Turn=null;t.b.classList.remove('turning');t.b.innerHTML=rv20Book(t.c,index);globalThis.rvCinema?.sync();if(showBubbles)for(const side of ['left','right']){const el=$('#rv20-'+side);if(el){el.classList.remove('leaving');el.innerHTML=rv20Bubble(t.c,index,side);}}}
-function rv20Finish(commit){const t=rv20Turn;if(!t||t.finishing)return;t.finishing=true;t.commit=commit;const goal=commit?1:0,start=t.p,ms=rv20Reduced()?0:Math.max(140,Math.abs(goal-start)*390);if(commit){$$('.rv20-album .bubbles').forEach(x=>x.classList.add('leaving'));t.b.querySelectorAll('.corner').forEach(x=>{const d=+x.dataset.rv20Corner;x.disabled=t.target+d<0||t.target+d>=t.c.slots.length;x.tabIndex=x.disabled?-1:0;});}let t0;function tick(now){if(rv20Turn!==t||!t.b.isConnected){if(rv20Turn===t)rv20CancelTurn();return;}t0??=now;const u=ms?Math.min(1,(now-t0)/ms):1;rv20Progress(start+(goal-start)*(1-(1-u)**3));if(u<1){requestAnimationFrame(tick);return;}rv29Settle(t,commit);const next=rv227NextTurn;rv227NextTurn=0;if(next&&!document.hidden)rv20Go(next);}requestAnimationFrame(tick);}
+renderCollectionDetail=function(){const c=collectionById(UI.collectionId);if(!c)return rv20OriginalDetail();if(rv20Manage)return rv20Management();const i=rv20Current(c),children=store.collections.filter(x=>x.parentId===c.id);return `<div class="rv20-scope rv20-album"><div class="page-intro"><div class="actions"><button class="btn small outline" data-action="rv20-back">← Volver</button></div><div class="actions"><button class="btn outline" data-rv20-manage="1">${svg('settings',16)} Gestionar</button><button class="btn primary" data-action="add-slot" data-id="${esc(c.id)}">${svg('plus',16)} Añadir obra</button></div></div><header class="album-header"><div><div class="eyebrow">${esc(collectionTypeName(c.kind))} · ${esc(collectionMediaName(c))}</div><h2>${esc(c.name)}</h2></div><div class="summary score-tone-${scoreTone(averageCollection(c))}"><strong>${fmtAvg(averageCollection(c))}${averageCollection(c)===10?rv21Star():''}</strong>${rv20Vis(c.badges)}</div></header>${c.slots.length?`<div class="scene"><div class="bubbles left" id="rv20-left">${rv20Bubble(c,i,'left')}</div><div class="book-wrap"><div class="book" id="rv20-book">${rv20Book(c,i)}</div></div><div class="bubbles right" id="rv20-right">${rv20Bubble(c,i,'right')}</div></div>`:!children.length?`<div class="empty">${svg('film')}<strong>Sin obras</strong><button class="btn primary" data-action="add-slot" data-id="${esc(c.id)}">Añadir obra</button></div>`:''}${children.length?`<section class="collection-children" id="rv20-children"><h3>Subcolecciones</h3><div class="collections-grid archive-grid" data-sort-list="collection">${children.map(collectionTile).join('')}</div></section>`:''}</div>`;};
+// Solo se anticipa la siguiente pareja de páginas y se retiene la anterior para volver atrás.
+const rv331Spreads=new WeakMap();
+function rv331Cache(b){
+ if(!rv331Spreads.has(b))rv331Spreads.set(b,new Map());
+ return rv331Spreads.get(b);
+}
+function rv331Spread(b,c,i){
+ const cache=rv331Cache(b);
+ const known=cache.get(i);
+ if(known)return known;
+ const temp=document.createElement('div');
+ temp.innerHTML=rv20Page(c,i,'left')+rv20Page(c,i,'right');
+ const spread={pages:[...temp.children],ready:false,frozen:false};
+ cache.set(i,spread);
+ const valid=()=>!spread.frozen&&b.isConnected&&cache.get(i)===spread;
+ const width=b.querySelector('.right .title')?.clientWidth||b.clientWidth*.4;
+ spread.loading=Promise.resolve(globalThis.rvCinema?.prepareSheets(spread.pages,valid,width))
+  .catch(()=>{}).then(()=>{spread.ready=true});
+ return spread;
+}
+function rv331Ahead(){
+ const b=document.getElementById('rv20-book');
+ if(!b||rv20Turn||document.hidden||UI.page!=='collection-detail')return;
+ const c=collectionById(UI.collectionId);if(!c)return;
+ const current=rv20Current(c),cache=rv331Cache(b);
+ for(const i of cache.keys())if(Math.abs(i-current)>1||i===current)cache.delete(i);
+ if(current+1>=c.slots.length||cache.has(current+1)||!globalThis.rvCinema?.active()||navigator.connection?.saveData)return;
+ if(cache.timer)clearTimeout(cache.timer);
+ cache.timer=setTimeout(()=>{
+  cache.timer=null;
+  if(!document.hidden&&b.isConnected&&!rv20Turn&&rv20Current(c)===current)rv331Spread(b,c,current+1);
+ },100);
+}
+function rv20CancelTurn(){
+ if(rv20Turn){clearTimeout(rv20Turn.timer);rv20Turn.b.removeAttribute('aria-busy')}
+ rv20Turn=null;rv20Drag=null;rv227NextTurn=0;
+}
+function rv331Mount(t){
+ if(t.leaf||rv20Turn!==t||!t.b.isConnected)return;
+ const {b,d,spread}=t;
+ // Si un servicio tarda demasiado, toda la transición usará el mismo título de reserva.
+ clearTimeout(t.timer);spread.frozen=true;b.removeAttribute('aria-busy');
+ if(!spread.ready)spread.pages[0].dataset.mediaPending='true';
+ const leaf=document.createElement('div');
+ leaf.className='leaf '+(d===1?'forward':'backward');leaf.inert=true;
+ const n=d===1?1:0,front=t.old[n],back=spread.pages[1-n],base=spread.pages[n];
+ front.replaceWith(base);back.classList.add('reverse');leaf.append(front,back);
+ base.inert=true;
+ b.append(leaf);b.classList.add('turning');t.leaf=leaf;
+ b.querySelectorAll('.corner').forEach(x=>x.tabIndex=-1);
+ rv20Progress(t.p);
+ if(t.finishing)rv331Animate(t);
+}
+function rv20StartTurn(d){
+ const c=collectionById(UI.collectionId),b=$('#rv20-book');
+ if(rv20Turn&&!rv20Turn.b.isConnected)rv20CancelTurn();
+ if(!c||!b||rv20Turn)return false;
+ const i=rv20Current(c),target=i+d;if(target<0||target>=c.slots.length)return false;
+ const spread=rv331Spread(b,c,target),old=[b.querySelector(':scope > .page.left'),b.querySelector(':scope > .page.right')];
+ const t=rv20Turn={c,b,d,i,target,spread,old,p:0};
+ if(spread.ready)rv331Mount(t);
+ else{
+  const start=()=>{if(rv20Turn!==t)return;if(!b.isConnected)return rv20CancelTurn();rv331Mount(t)};
+  b.setAttribute('aria-busy','true');
+  t.timer=setTimeout(start,900);spread.loading.then(start);
+ }
+ return true;
+}
+function rv20Progress(p){
+ const t=rv20Turn;if(!t)return;
+ t.p=Math.max(0,Math.min(1,p));if(!t.leaf)return;
+ t.leaf.style.transform=`rotateY(${-t.d*180*t.p}deg)`;
+ t.leaf.style.setProperty('--shade',Math.sin(Math.PI*t.p)*.9);
+}
+function rv29Settle(t,commit,showBubbles=true){
+ if(rv20Turn!==t)return;
+ clearTimeout(t.timer);
+ if(!t.b.isConnected)return rv20CancelTurn();
+ const {b,c,spread,old}=t,index=commit?t.target:t.i,cache=rv331Cache(b);
+ b.removeAttribute('aria-busy');
+ if(commit)rv20SetIndex(c,index);
+ if(t.leaf||commit){
+  // Se mueven los nodos reales. No se descartan los logotipos, el encuadre ni las imágenes decodificadas.
+  const pages=commit?spread.pages:old;
+  for(const page of [...spread.pages,...old]){page.classList.remove('reverse');page.inert=false}
+  const spine=b.querySelector('.crease');
+  for(const page of b.querySelectorAll(':scope > .page'))if(!pages.includes(page))page.remove();
+  for(const page of pages)b.insertBefore(page,spine);
+  t.leaf?.remove();b.classList.remove('turning');
+  if(commit){
+   cache.delete(index);
+   if(!old[0].dataset.mediaPending)cache.set(t.i,{pages:old,ready:true,frozen:true});
+  }else if(!spread.ready)cache.delete(t.target);
+ }
+ for(const x of b.querySelectorAll('.corner')){
+  const j=index+Number(x.dataset.rv20Corner);x.disabled=j<0||j>=c.slots.length;x.tabIndex=x.disabled?-1:0;
+ }
+ rv20Turn=null;
+ if(showBubbles)for(const side of ['left','right']){
+  const el=$('#rv20-'+side);if(!el)continue;
+  el.classList.remove('leaving');if(commit)el.innerHTML=rv20Bubble(c,index,side);
+ }
+ globalThis.rvCinema?.sync();
+}
+function rv20Finish(commit){
+ const t=rv20Turn;if(!t||t.finishing)return;
+ t.finishing=true;t.commit=commit;
+ if(!t.leaf&&!commit)return rv29Settle(t,false);
+ if(t.leaf)rv331Animate(t);
+}
+function rv331Animate(t){
+ const {commit}=t,goal=commit?1:0,start=t.p,ms=rv20Reduced()?0:Math.max(140,Math.abs(goal-start)*390);
+ if(commit){
+  $$('.rv20-album .bubbles').forEach(x=>x.classList.add('leaving'));
+  t.b.querySelectorAll('.corner').forEach(x=>{const d=+x.dataset.rv20Corner;x.disabled=t.target+d<0||t.target+d>=t.c.slots.length;x.tabIndex=x.disabled?-1:0;});
+ }
+ let t0;
+ function tick(now){
+  if(rv20Turn!==t||!t.b.isConnected){if(rv20Turn===t)rv20CancelTurn();return}
+  t0??=now;const u=ms?Math.min(1,(now-t0)/ms):1;
+  rv20Progress(start+(goal-start)*(1-(1-u)**3));
+  if(u<1){requestAnimationFrame(tick);return}
+  rv29Settle(t,commit);const next=rv227NextTurn;rv227NextTurn=0;if(next&&!document.hidden)rv20Go(next);
+ }
+ requestAnimationFrame(tick);
+}
+
 // 2.27: one page leaf at a time. Queue at most one more turn while the first finishes.
 function rv29Advance(d){if(rv20Drag)return false;if(rv20Turn){const t=rv20Turn;if(!t.finishing)return false;const index=t.commit?t.target:t.i;if(index+d>=0&&index+d<t.c.slots.length)rv227NextTurn=d;return false;}return rv20StartTurn(d);}
 function rv20Go(d){if(rv29Advance(d))rv20Finish(true);}
@@ -89,4 +213,4 @@ document.addEventListener('keydown',async e=>{const h=e.target.closest('[data-rv
 // A hidden tab never keeps a book-turn or drag loop alive.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;rv227NextTurn=0;const t=rv20Turn;if(t){rv20Drag=null;rv29Settle(t,!!t.commit);}if(rv29Drag)rv29EndDrag({pointerId:rv29Drag.id},true);});
 
-globalThis.rv33Books=true;
+globalThis.rv331Books=true;

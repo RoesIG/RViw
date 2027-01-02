@@ -59,6 +59,8 @@ const rv234Stats=(()=>{
   const perfect=scores.filter(e=>e.rating===10),unrated=logged.filter(e=>P.grade(e)==null);
   const repeats=all?entries.filter(e=>rv210ViewingCount(e)>1):unique(d.sessions.filter(x=>x.repeat).map(x=>x.e));
   const mean=avgEntries(scores);
+  const shows=all&&type!=='movie'&&globalThis.rv34?entries.filter(e=>e.type==='tv').map(e=>[e,rv34.compute(e)]):[];
+  const status=k=>shows.filter(([,p])=>p.state===k).map(([e])=>e);
   const stats=[
    ...(type!=='tv'?[metric('Películas con registro',countFor('movie').length,'film',countFor('movie'))]:[]),
    ...(type!=='movie'?[metric('Series con registro',countFor('tv').length,'tv',countFor('tv'))]:[]),
@@ -68,13 +70,18 @@ const rv234Stats=(()=>{
    ...(all?[metric('Pendientes',num(waiting.length),'clock',waiting)]:[])
   ];
   return hero('Tu actividad en RViw',num(logged.length),logged.length===1?'obra con registro':'obras con registro',
-    num(count)+(count===1?' reproducción general':' reproducciones generales')+(type==='movie'?'':' · '+num(episodes.length)+(episodes.length===1?' visualización de capítulo':' visualizaciones de capítulos')),'Nota media',rv231Exact(mean),num(scores.length)+(scores.length===1?' nota':' notas'),mean*10,mean)+
+    (count||!episodes.length?num(count)+(count===1?' reproducción general':' reproducciones generales'):'')+(type==='movie'?'':(count||!episodes.length?' · ':'')+num(episodes.length)+(episodes.length===1?' visualización de capítulo':' visualizaciones de capítulos')),'Nota media',rv231Exact(mean),num(scores.length)+(scores.length===1?' nota':' notas'),mean*10,mean)+
     `<div class="v34-metrics" style="--cells:${stats.length}">${stats.join('')}</div>${globalThis.rvIdentity?.spectrum(scores)||''}<div class="rv29-stat-grid">`+
     section('Biblioteca y colecciones',lines(
      list('Fichas guardadas',entries)+list('Marcadas como vistas',watched)+list('Vistas sin nota general',watched.filter(e=>!hasScore(e)))+
      list('Puntuadas sin reproducción',active.filter(e=>P.grade(e)!=null&&!P.logged(e)))+
      list('Obras fuera de colecciones',entries.filter(e=>!membership.has(e.id)))+list('En varias colecciones',entries.filter(e=>membership.get(e.id)>1))+
      line('Colecciones de la biblioteca',num(store.collections.length)))+note('RViw también marca como vistas las obras con nota general. Solo los visionados registrados suman actividad.'))+
+    (shows.length?section('Progreso de series',lines(
+      list('En curso',status('partial'))+list('Al día',status('current'))+
+      list('Completadas',status('complete'))+list('Vistas sin desglose',status('previous'))+
+      list('Nuevo visionado',shows.filter(([,p])=>p.run>1).map(([e])=>e)))+
+      note('El progreso cuenta capítulos distintos del visionado actual. Las repeticiones se conservan en el historial.')):'')+
     section('Reproducciones',lines(
      link('Generales',num(count),all?'data-34-log':pick(()=>logRows('Reproducciones generales',d.sessions)))+
      (type==='movie'?'':link('Visualizaciones de capítulos',num(episodes.length),pick(()=>logRows('Capítulos',episodes)))+line('Capítulos distintos vistos',num(marks(episodes))))+
@@ -373,3 +380,4 @@ const rv234Stats=(()=>{
  return {render:renderPage,route,collection,data,streak,archive(){s.tab='history';setPage('estadisticas')}};
 })();
 globalThis.rv234Stats=rv234Stats;
+globalThis.rv34Stats=true;

@@ -5,7 +5,7 @@ const rvRepair=(()=>{
  const blocks={
   score:['s','manual','p','initial','mark','b','seasons'],
   role:['roles','modes','classic','sublime','count','total'],
-  view:['views','episodes','countViews']
+  view:['views','episodes','countViews','seriesRun']
  };
  const names={score:'Notas, Vis y primera impresión',role:'Valoración de las apariciones',view:'Reproducciones y capítulos vistos'};
  let pending;
@@ -44,7 +44,10 @@ const rvRepair=(()=>{
    obj.countModes=r.modes.map(([id,mode])=>({id,mode}));
   }else{
    obj.viewings=r.views.slice();obj.watchCount=r.countViews;
-   if(obj.type==='tv')obj.episodeViewings=r.episodes.map(([season,episode,at])=>({season,episode,at}));
+   if(obj.type==='tv'){
+    obj.episodeViewings=r.episodes.map(([season,episode,at,run])=>({season,episode,at,...(run>1?{run}:{})}));
+    if(r.seriesRun||obj.seriesRun)obj.seriesRun=r.seriesRun||1;
+   }
   }
  }
  const empty={s:null,manual:null,p:false,initial:null,mark:null,b:0,seasons:[],roles:[],modes:[],classic:0,sublime:0,count:0,total:0,views:[],countViews:0,episodes:[]};
@@ -140,3 +143,4 @@ const rvRepair=(()=>{
  return {plan,preview,apply,supports};
 })();
 globalThis.rvRepair=rvRepair;
+globalThis.rv34Repair=true;

@@ -185,9 +185,9 @@ function rv29SeasonStats(data){
  const active=parts.filter(x=>x.season.firstImpression),historic=parts.filter(x=>x.season.initial!==null);
  const list=[...items].sort((a,b)=>b.series.average-a.series.average||a.e.title.localeCompare(b.e.title,'es'));
  return `<div class="rv29-score-kpis">
-   <div><span>Media de temporadas</span><strong class="score-tone-${scoreTone(avg)}">${rv231Exact(avg)}</strong></div>
+   <div><span>Media de temporadas</span><strong class="score-tone-${scoreTone(avg)}">${rv231Short(avg)}</strong></div>
    <div><span>Capítulos puntuados</span><strong>${rv29Num(scores.length)}</strong></div>
-   <div><span>Media de capítulos</span><strong class="score-tone-${scoreTone(mean)}">${rv231Exact(mean)}</strong></div>
+   <div><span>Media de capítulos</span><strong class="score-tone-${scoreTone(mean)}">${rv231Short(mean)}</strong></div>
   </div>
   <div class="rv229-lines">
    ${rv229CountLink('Series con nota de temporada',items.map(x=>x.e))}
@@ -197,7 +197,7 @@ function rv29SeasonStats(data){
    ${rv229CountLink('Primera impresión de temporada consolidada',historic,'','season')}
   </div>
   ${list.length?`<div class="rv29-season-table"><div><span>Serie</span><span>General</span><span>Temporadas</span></div>
-   ${list.map(({e,series})=>`<button type="button" data-action="open-entry" data-id="${esc(e.id)}"><strong>${esc(e.title)}${series.count?`<small class="rv231-stat-count">${series.count} ${series.count===1?'capítulo':'capítulos'} · <span class="id32-note score-tone-${scoreTone(series.episodes)}">${rv231Exact(series.episodes)}</span></small>`:''}</strong><b class="score-tone-${scoreTone(e.rating)}">${hasScore(e)?fmtScore(e):'—'}</b><b class="score-tone-${scoreTone(series.average)}">${rv231Exact(series.average)}</b></button>`).join('')}</div>`:rv29Empty('Todavía no hay notas de temporada.')}
+   ${list.map(({e,series})=>`<button type="button" data-action="open-entry" data-id="${esc(e.id)}"><strong>${esc(e.title)}${series.count?`<small class="rv231-stat-count">${series.count} ${series.count===1?'capítulo':'capítulos'} · <span class="id32-note score-tone-${scoreTone(series.episodes)}">${rv231Short(series.episodes)}</span></small>`:''}</strong><b class="score-tone-${scoreTone(e.rating)}">${hasScore(e)?fmtScore(e):'—'}</b><b class="score-tone-${scoreTone(series.average)}">${rv231Short(series.average)}</b></button>`).join('')}</div>`:rv29Empty('Todavía no hay notas de temporada.')}
   <p class="rv29-stat-note">Cada temporada aporta su nota manual o la media de sus capítulos. Solo las notas generales cuentan como valoraciones de obras.</p>`;
 }
 
@@ -212,7 +212,7 @@ function rv229Result(x,kind){
     const r=x.season;
     name=`${x.title} · T${r.number}`;
     meta=[r.derived?(r.firstImpression?'Promedio · Primera impresión':'Promedio'):r.firstImpression?'Primera impresión':r.initial!==null?'Consolidada':'Nota manual',r.count?`${r.count} ${r.count===1?'capítulo':'capítulos'}`:''].filter(Boolean).join(' · ');
-    detail=r.initial!==null&&r.rating!==null?rv229ScoreShift({rating:r.rating,firstImpressionRating:r.initial}):`<b class="score-tone-${scoreTone(r.effective)}">${r.derived?rv231Exact(r.effective):r.rating===null?'—':decimal(r.rating)}</b>`;
+    detail=r.initial!==null&&r.rating!==null?rv229ScoreShift({rating:r.rating,firstImpressionRating:r.initial}):`<b class="score-tone-${scoreTone(r.effective)}">${r.derived?rv231Short(r.effective):r.rating===null?'—':decimal(r.rating)}</b>`;
   }else if(kind==='person'||kind==='character'){
     name=x.name;photo=x.photo;action=x.kind==='actor'?'rv-actor-open':'open-character';
     const role=kind==='character',levels=role?null:x.effective;
@@ -296,11 +296,11 @@ function rv233HistoryEntry(e){
  const subtitle=kindText(e.type)+(e.year?' · '+esc(e.year):'')+(views?' · '+rv29Num(views)+' '+(views===1?'visualización de capítulo':'visualizaciones de capítulos'):'');
  return `<article class="rv210-log-row" data-rv210-log-row="${esc(e.id)}">
    ${rv233HistoryTitle(e,subtitle)}
-   <div class="rv210-log-counter">
+   ${e.type==='tv'&&globalThis.rv34?`<span class="rv34-log">${rv34.compute(e).summary}</span>`:`<div class="rv210-log-counter">
     <button type="button" class="square-btn" data-rv210-adjust="-1" data-id="${esc(e.id)}" ${n?'':'disabled'} aria-label="Restar reproducción general a ${esc(e.title)}" title="Restar un registro sin fecha o el más antiguo">−</button>
     <b aria-label="Reproducciones generales">${n}</b>
     <button type="button" class="square-btn" data-rv210-adjust="1" data-id="${esc(e.id)}" aria-label="Sumar reproducción general a ${esc(e.title)}" title="Corregir el contador sin añadir una fecha">+</button>
-   </div>${n?`<details class="rv210-log-dates"><summary>Registros generales${undated?` · ${undated} sin fecha`:''}</summary>${details}${undated?`<small>${undated} sin fecha.</small>`:''}</details>`:''}</article>`;
+   </div>`}${n?`<details class="rv210-log-dates"><summary>Registros generales${undated?` · ${undated} sin fecha`:''}</summary>${details}${undated?`<small>${undated} sin fecha.</small>`:''}</details>`:''}</article>`;
 }
 function rv233HistoryItem(item,previous){
  const {e,at,index,episode}=item;
@@ -324,8 +324,8 @@ function rv210ViewingsList(entries=rv210ViewingRows()){
 }
 function rv233LogHeader(entries){
  const n=entries.reduce((s,e)=>s+rv210ViewingCount(e),0),episodes=entries.reduce((s,e)=>s+rv233Views(e).length,0);
- return `<strong data-rv210-log-total>${rv29Num(n)} ${n===1?'reproducción general':'reproducciones generales'}</strong>${episodes?`<span>${rv29Num(episodes)} ${episodes===1?'visualización de capítulo':'visualizaciones de capítulos'}</span>`:''}
-  <small>${rv210Viewings.mode==='time'?'Las entradas sin fecha se conservan en «Por obra».':'Los botones + y − corrigen el contador general. Los capítulos se consultan en «Por fecha».'}</small>`;
+ return `<strong data-rv210-log-total>${!n&&episodes?'Historial':rv29Num(n)} ${!n&&episodes?'':n===1?'reproducción general':'reproducciones generales'}</strong>${episodes?`<span>${rv29Num(episodes)} ${episodes===1?'visualización de capítulo':'visualizaciones de capítulos'}</span>`:''}
+  <small>${rv210Viewings.mode==='time'?'Las entradas sin fecha se conservan en «Por obra».':'Usa + y − para corregir películas. En series, abre la ficha o consulta los capítulos en «Por fecha».'}</small>`;
 }
 function rv233SyncLog(){
  const root=$('.rv210-log');if(!root)return;
@@ -381,4 +381,4 @@ document.addEventListener('click',async ev=>{
  for(const row of $$('[data-rv210-log-row]'))if(active.includes(row.dataset.rv210LogRow))row.querySelector('details')?.setAttribute('open','');
  toast('Registro corregido.');
 });
-
+globalThis.rv34Charts=true;

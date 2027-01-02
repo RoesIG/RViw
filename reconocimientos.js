@@ -13,13 +13,13 @@ globalThis.rvRecognition=(()=>{
  const btn=(op,text,cls='outline',attrs='')=>`<button type="button" data-r32="${op}" class="btn small ${cls}" ${attrs}>${text}</button>`;
  function scopes(s){
   const list=[];
-  for(const e of s.entries)list.push({o:e,name:e.title,merit:true});
+  for(const e of s.entries)list.push({o:e,key:['work',e.id],name:e.title,merit:true});
   for(const c of s.characters){
-   list.push({o:c,name:c.name+' · global'});
-   for(const w of c.workQualities||[])list.push({o:w,name:c.name+' · '+(s.entries.find(x=>x.id===w.entryId)?.title||'Obra')});
+   list.push({o:c,key:['global',c.id],name:c.name+' · global'});
+   for(const w of c.workQualities||[])list.push({o:w,key:['appearance',c.id,w.entryId],name:c.name+' · '+(s.entries.find(x=>x.id===w.entryId)?.title||'Obra')});
   }
-  for(const a of s.actorMeta||[])list.push({o:a,name:a.name+' · actor'});
-  for(const t of s.customTops)for(const m of t.members)list.push({o:m,name:t.name+' · '+(s===store?rvMemberInfo(t,m).name:'Top personal')});
+  for(const a of s.actorMeta||[])list.push({o:a,key:['actor',a.id],name:a.name+' · actor'});
+  for(const t of s.customTops)for(const m of t.members)list.push({o:m,key:['top',t.id,m.id],name:t.name+' · '+(s===store?rvMemberInfo(t,m).name:'Top personal')});
   return list;
  }
  function detach(s,id,dest){
@@ -38,7 +38,7 @@ globalThis.rvRecognition=(()=>{
   if(!old){s.distinctions.push({...d});return}
   if(old.family!==d.family)throw Error('Comprueba el tipo de distinción.');
   Object.assign(old,props);
-  for(const {q} of usages(d.id,s))Object.assign(q,props);
+  for(const {q} of usages(d.id,s))Object.assign(q,{name:old.name,description:old.description});
  }
  // Solo se clonan las tablas de asignaciones. Las imágenes mantienen su referencia.
  function draft(lib){
@@ -97,7 +97,7 @@ globalThis.rvRecognition=(()=>{
   s.counts=counts;s.existing=null;
   page('manager','Ajustes','Distinciones personalizadas',
    `<div class="rc32-tools">${searchBox(s.query)}<select aria-label="Tipo de distinción" id="rc32-filter">${['all',...families].map(f=>`<option value="${f}" ${s.filter===f?'selected':''}>${labels[f]||'Todas'}</option>`).join('')}</select>${btn('new',svg('plus',15)+' Crear','primary')}</div><div class="rc32-list"></div>`,
-   btn('close','Listo'), 'Los cambios del original se aplican en todas las fichas vinculadas.');
+   btn('recover','Recuperar aspecto')+btn('close','Listo'), 'Solo el nombre y la descripción se comparten. Cada ficha conserva su color y símbolo.');
   list();
  }
  function list(){
@@ -115,6 +115,90 @@ globalThis.rvRecognition=(()=>{
   }
   return hits.length?`<details class="rc32-locations"><summary>Ver dónde se usa</summary><ul>${hits.map(n=>`<li>${n}</li>`).join('')}</ul></details>`:'';
  }
+ // Comparación local por propietario y asignación. No se importa la biblioteca de origen.
+ const backupKeys=[
+   ['metadata-31','Antes de actualizar los metadatos'],['import','Antes de importar'],
+   ['fix-3','Antes de rectificar'],['clear-3','Antes de vaciar'],
+   ['3','Antes de Legado'],['cards-232','Antes de los cromos'],
+   ['qualities-2.28','Antes de las cualidades por obra'],['tops-v2','Antes de los Tops']
+ ];
+ function styleIndex(lib){
+   const map=new Map();
+   for(const {o,name,key,merit} of scopes(lib)){
+     if(key.some(x=>x==null||x===''))continue;
+     for(const q of o[merit?'meritCustom':'qualityCustom']||[]){
+       if(!q.id)continue;
+       const k=JSON.stringify([...key,q.id]);
+       map.set(k,map.has(k)?null:{q,name,family:merit?'merit':key[0]==='actor'?'actor-quality':'quality'});
+     }
+   }
+   return map;
+ }
+ const styleOf=q=>({color:q.color,iconType:q.iconType,iconValue:q.iconValue});
+ const stamp=q=>JSON.stringify([q.distinctionId,q.name,q.description,styleOf(q)]);
+ function compare(raw){
+   const old=styleIndex(rv3.verify(raw)),matches=[];
+   for(const [k,item] of styleIndex(store)){
+     const past=old.get(k);
+     if(!past||!item||item.family!==past.family)continue;
+     const {q,name,family}=item,ref=past.q;
+     if(q.distinctionId!==ref.distinctionId&&rvDistKey(family,q)!==rvDistKey(family,ref))continue;
+     const style=styleOf(rvDistDefinition(ref,family,ref.distinctionId));
+     const changed=style.color.toLowerCase()!==q.color.toLowerCase()||style.iconType!==q.iconType||style.iconValue!==q.iconValue;
+     if(changed)matches.push({k,q,name,stamp:stamp(q),style});
+   }
+   return matches;
+ }
+ function recover(){
+   session.matches=[];
+   page('recover','Ajustes · Distinciones','Recuperar aspecto',
+     `<p>Compara una copia anterior con tu biblioteca. Solo se recuperan el color y el símbolo de las asignaciones que elijas.</p>
+     <label class="rc32-field">Copia JSON de RViw<input id="rc34-file" type="file" accept=".json,application/json"></label>
+     <div class="rc32-tools"><select id="rc34-key" aria-label="Copia interna">${backupKeys.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select>${btn('internal','Comparar copia interna')}</div>
+     <div class="rc34-compare"></div>`,cancel()+btn('restore','Recuperar selección','primary','disabled'));
+ }
+ function resetCompare(s){
+   s.matches=[];find('.rc34-compare').replaceChildren();find('[data-r32=restore]').disabled=true;
+   message('Buscando coincidencias…');return s.request=Symbol();
+ }
+ function showCompare(s,id,raw){
+   if(session!==s||s.page!=='recover'||id!==s.request)return;
+   if(!raw)throw Error('No hay una copia de ese momento en este navegador. Puedes probar otra o abrir un JSON.');
+   const matches=s.matches=compare(raw);
+   find('.rc34-compare').innerHTML=matches.map(({name,q,style},n)=>`<label>
+    <input type="checkbox" value="${n}"><span>${esc(name)}</span>${chip(q)}<small>→</small>${chip({...q,...style})}</label>`).join('');
+   message(matches.length?matches.length+' con cambios. A la izquierda ves el aspecto actual y a la derecha el anterior.':'Sin diferencias recuperables para las mismas asignaciones.');
+   find('.rc34-compare').onchange=()=>{find('[data-r32=restore]').disabled=!find('.rc34-compare input:checked')};
+ }
+ async function fromFile(s,file){
+   const id=resetCompare(s);
+   const raw=JSON.parse(await file.text());showCompare(s,id,raw);
+ }
+ async function fromInternal(s){
+   const id=resetCompare(s),key='rview-before-'+find('#rc34-key').value;
+   let raw;
+   if(rvStorageMode==='fallback')raw=JSON.parse(localStorage.getItem(key)||'null');
+   else{
+     const db=await getDb();
+     raw=await new Promise((ok,bad)=>{
+       const req=db.transaction('settings').objectStore('settings').get(key);
+       req.onsuccess=()=>ok(req.result);req.onerror=()=>bad(req.error);
+     });
+   }
+   showCompare(s,id,raw);
+ }
+ async function restoreStyles(s){
+   const selected=[...dialog.querySelectorAll('.rc34-compare input:checked')].map(el=>s.matches[Number(el.value)]);
+   if(!selected.length||!confirm('¿Recuperar el color y el símbolo de '+count(selected.length)+'?'))return;
+   await write(s,model=>{
+     const index=styleIndex(model);
+     for(const item of selected){
+       const q=index.get(item.k)?.q;
+       if(!q||stamp(q)!==item.stamp)throw Error('La asignación cambió. Vuelve a comparar la copia.');
+       Object.assign(q,item.style);
+     }
+   },true);
+ }
  function deletion(d){
   const n=usages(d.id).length;session.existing=d;session.total=n;
   page('delete',labels[d.family],'Eliminar de la biblioteca',`<div class="rc32-confirm">${chip(d)}<p>${n?'Se quitará de '+count(n)+' y se eliminará su original.':'Esta distinción no tiene asignaciones.'} Se conservarán las notas, los Vis y el resto de las distinciones.</p>${locations(d)}<p>Si solo quieres quitarla de una ficha, usa «Quitar» en esa ficha.</p></div>`,cancel()+btn('destroy',n?'Eliminar de todas':'Eliminar original','danger'));
@@ -122,22 +206,22 @@ globalThis.rvRecognition=(()=>{
  const svgNames=['Medalla','Estrella','Corazón','Música','Teatro','Mente','Comedia','Apertura','Llama','Corona','Escudo','Paleta','Trofeo','Vis','Capas','Película','Ojo','Reloj','Marca','Lápiz'];
  function editor(family,d=null,local=null,create=false){
   const s=session;s.family=family;s.existing=d;s.local=local;s.initial={...defaults(family),...d,...local};
-  const v=s.initial,merit=family==='merit',linked=!!d,global=linked&&(!!s.manager||!!local);
-  const countHere=linked?usages(d.id).length:0;
+  const v=s.initial,merit=family==='merit',linked=!!d,global=linked&&!!s.manager;
+
   s.color=v.color;s.type=v.iconType;s.value=v.iconValue;s.touch={};
-  const palette=QUALITY_COLOR_PRESETS.slice(0,10);
+
   const picked=s.type==='emoji'?s.value:'';
   const choices=`<div class="rc32-icons">${CUSTOM_SVG_ICONS.map((x,i)=>btn('icon',svg(x,18),'ghost',`data-val="${x}" title="${svgNames[i]}" aria-label="${svgNames[i]}"`)).join('')}</div>`;
   const legend=s.where||labels[family];
   page('editor',legend,linked?(global?'Editar ':'Reutilizar ')+title(family):'Crear '+title(family),
    `<form id="rc32-form">
     ${create&&s.manager?`<label class="rc32-field">Tipo<select id="rc32-family">${families.map(f=>`<option value="${f}" ${f===family?'selected':''}>${labels[f]}</option>`).join('')}</select></label>`:''}
-    ${!s.manager?`<div class="rc32-choice">${linked?`<label class="rc32-field">Aplicar cambios<select id="rc32-scope"><option value="all" ${global?'selected':''}>Original y todas sus fichas (${countHere})</option><option value="one" ${global?'':'selected'}>Solo el aspecto de esta ficha</option></select></label>`:'<b>Nueva distinción</b>'}${btn('library',svg('layers',15)+' Elegir existente')}${linked?btn('blank','Crear otra','ghost'):''}</div>`:''}
+    ${!s.manager?`<div class="rc32-choice">${linked?`<b class="rc34-local">Solo esta ficha</b>`:'<b>Nueva distinción</b>'}${btn('library',svg('layers',15)+' Elegir existente')}${linked?btn('blank','Crear otra','ghost'):''}</div>`:''}
     <div class="rc32-grid"><div class="rc32-fields">
      <label class="rc32-field">Nombre<input name="label" required maxlength="${merit?24:36}" value="${esc(v.name)}" placeholder="${merit?'Cine puro':'Presencia escénica'}" autocomplete="off"></label>
      <label class="rc32-field">Descripción <textarea name="description" rows="3" maxlength="${merit?200:250}" placeholder="Qué quieres destacar">${esc(v.description)}</textarea></label>
-     <div><b>Color</b><div class="rc32-color">${palette.map(c=>btn('color','','ghost',`data-val="${c}" style="--sw:${c}" title="${c}" aria-label="${c}"`)).join('')}</div>
-     <div class="rc32-hex"><input type="color" aria-label="Elegir color" name="color" value="${v.color}"><input name="hex" aria-label="Color hexadecimal" value="${v.color}" maxlength="7" spellcheck="false"></div></div>
+     <details class="rc34-color"><summary><i style="background:${v.color}"></i>Color <b>${v.color}</b></summary>
+       ${qualityColorControl(v.color,'color',merit?'mérito':'cualidad')}</details>
      <div class="rc32-preview"><small>Vista previa</small><div aria-live="polite"></div></div>
     </div><div class="rc32-fields"><div><b>Símbolo</b>${choices}</div>
     <label class="rc32-field">Emoji<input name="emoji" maxlength="24" placeholder="Escribe o pega un emoji" autocomplete="off" value="${esc(picked)}"></label>
@@ -146,13 +230,13 @@ globalThis.rvRecognition=(()=>{
     ${linked?locations(d):''}
     ${s.manager&&linked?`<details class="rc32-locations"><summary>Vincular a otra distinción</summary><p class="small-text">Cada ficha mantendrá el color y el símbolo que tiene ahora.</p><div class="rc32-tools"><select aria-label="Distinción de destino" id="rc32-merge"><option value="">Elige un original</option>${rvDistOptions(family,'',d.id)}</select>${btn('merge','Vincular')}</div></details>`:''}</form>`,
     cancel()+btn('save',s.form?'Aplicar al borrador':linked&&global?'Guardar cambios':'Guardar','primary'));
-  scope();preview();
+  initPicker();scope();preview();
   if(!linked&&!create)find('[name=label]').focus({preventScroll:true});
  }
  function scope(){
-  const s=session,local=find('#rc32-scope')?.value==='one';
+  const s=session,local=!!s.existing&&!s.manager;
   for(const q of ['label','description'])find('[name='+q+']').readOnly=local;
-  message(local?'El nombre y la descripción pertenecen al original.':s.existing?'Se actualizarán los campos que cambies en '+count(usages(s.existing.id).length)+'.':s.form?'Confirma después con «Guardar Vis de Mérito».':'');
+  message(local?'El color y el símbolo son de esta ficha. Para cambiar el nombre o la descripción, ve a Ajustes.':s.existing?'El nombre y la descripción se comparten. El aspecto se usará solo en asignaciones nuevas.':s.form?'Confirma después con «Guardar Vis de Mérito».':'');
  }
  function preview(){
   const s=session,kind=s.type,value=s.value;
@@ -163,11 +247,31 @@ globalThis.rvRecognition=(()=>{
    b.setAttribute('aria-pressed',String(r==='color'?s.color.toLowerCase()===b.dataset.val.toLowerCase():r==='emoji'?kind==='emoji'&&value===b.dataset.val:kind!=='emoji'&&(value||'award')===b.dataset.val));
   }
  }
- function setColor(v,sync=true){
-  if(!/^#[a-f\d]{6}$/i.test(v))return;
-  session.color=v;session.touch.color=true;find('[name=color]').value=v;
-  if(sync)find('[name=hex]').value=v;preview();
+ function initPicker(){
+  const shell=find('.quality-color-shell'),field=find('.quality-color-picker');
+  qualityColorPickerOpen(shell);
+  shell.querySelector('.quality-color-trigger').remove();
+  field.querySelector('.quality-color-actions').remove();
+  field.querySelector('.quality-color-hex').name='hex';
+  field.onAlbumColor=hex=>{
+    if(session.color.toUpperCase()!==hex)session.touch.color=true;
+    session.color=hex;find('[name=color]').value=hex;
+    find('.rc34-color summary i').style.background=hex;
+    find('.rc34-color summary b').textContent=hex;
+    preview();
+  };
+  field.addEventListener('input',rvPickerInput);
+  field.addEventListener('keydown',rvPickerKeys);
+  field.addEventListener('click',ev=>{
+    const swatch=ev.target.closest('.quality-color-preset');if(!swatch)return;
+    field._hsv=qualityColorRgbToHsv(qualityColorHexToRgb(swatch.dataset.color));
+    qualityColorPickerSync(field);
+  });
  }
+
+
+
+
  function chooseIcon(value,emoji){
   const s=session;
   s.type=emoji?'emoji':'svg';s.value=value;s.touch.icon=true;
@@ -177,7 +281,7 @@ globalThis.rvRecognition=(()=>{
  }
  function catalog(){
   const s=session;
-  s.returnHTML={values:[...dialog.querySelectorAll('[name]')].map(el=>[el.name,el.value]),local:find('#rc32-scope')?.value,touch:{...s.touch},type:s.type,value:s.value};
+  s.returnHTML={values:[...dialog.querySelectorAll('[name]')].map(el=>[el.name,el.value]),touch:{...s.touch},type:s.type,value:s.value};
   page('catalog',labels[s.family],'Elegir existente',`${searchBox()}<div class="rc32-catalog"></div>`,btn('toedit','Volver'));
   showCatalog('');find('input').focus();
  }
@@ -188,15 +292,15 @@ globalThis.rvRecognition=(()=>{
  function resume(){
   const s=session,r=s.returnHTML;editor(s.family,s.existing,s.local);
   for(const [k,v] of r.values)find('[name='+k+']').value=v;
-  if(r.local)find('#rc32-scope').value=r.local;
+  const field=find('.quality-color-picker');field._hsv=qualityColorRgbToHsv(qualityColorHexToRgb(find('[name=color]').value));qualityColorPickerSync(field);
   s.color=find('[name=color]').value;s.value=r.value;s.type=r.type;s.touch=r.touch;scope();preview();
  }
 
  function result(){
-  const s=session,merit=s.family==='merit',d=s.existing,local=find('#rc32-scope')?.value==='one',form=find('#rc32-form');
+  const s=session,merit=s.family==='merit',d=s.existing,local=!!d&&!s.manager,form=find('#rc32-form');
   const name=form.elements.label.value.trim(),description=form.elements.description.value.trim();
   if(!name){form.elements.label.focus();throw Error('Escribe un nombre.')}
-  if(!/^#[a-f\d]{6}$/i.test(form.elements.hex.value))throw Error('Usa un color hexadecimal de seis cifras.');
+  if(!/^#?[a-f\d]{6}$/i.test(form.elements.hex.value))throw Error('Usa un color hexadecimal de seis cifras.');
   const pasted=form.elements.emoji.value.trim(),emoji=oneEmoji(pasted);
   if(pasted&&!emoji){form.elements.emoji.focus();throw Error('Usa un solo emoji válido o elige un símbolo.')}
   if(pasted){s.type='emoji';s.value=emoji}
@@ -244,7 +348,7 @@ globalThis.rvRecognition=(()=>{
   const s=begin({form,row,i,useID:q?.id,used:q,draft:row._rc32,where:byId(form.dataset.entryId)?.title});
   editor('merit',q&&def(q.distinctionId),q);
   if(q&&s.draft){
-   const scopeEl=find('#rc32-scope');if(scopeEl&&s.draft.local){scopeEl.value='one';scope()}
+
    s.touch={color:!!s.draft.props.color,icon:!!s.draft.props.iconType};
   }
  }
@@ -301,18 +405,18 @@ globalThis.rvRecognition=(()=>{
  async function save(s){
   const r=result();
   if(s.form){stageMerit(s,r);return}
-  const globalExisting=s.used&&s.existing&&!r.local&&s.used.distinctionId===r.d.id;
-  const styleOnly=(s.manager||globalExisting)&&!(s.family==='merit'&&r.props.name);
+  const same=s.used&&s.existing&&s.used.distinctionId===r.d.id;
+  const styleOnly=(s.manager||same)&&!(s.family==='merit'&&r.props.name);
   await write(s,model=>{
    revise(model,r.d,r.props);
-   if(s.manager||globalExisting)return;
+   if(s.manager)return;
    const o=qualityOwner(s,model,true);
    if(!o)throw Error('No se encontró la ficha.');
    if(o.qualityCustom?.some(q=>q.distinctionId===r.d.id&&q.id!==r.q.id)&&s.used?.distinctionId!==r.d.id)throw Error('Ya existe esta cualidad en la ficha.');
    const q=cleanCharacterCustom([r.q])[0];
    o.qualityCustom??=[];const i=o.qualityCustom.findIndex(x=>x.id===q.id);
    if(i<0)o.qualityCustom.push(q);else o.qualityCustom[i]=q;
-   o.qualities=[...new Set([...(o.qualities||[]),'custom:'+q.id])];
+   if(!same)o.qualities=[...new Set([...(o.qualities||[]),'custom:'+q.id])];
   },!!styleOnly);
  }
  async function action(b){
@@ -337,7 +441,9 @@ globalThis.rvRecognition=(()=>{
     if(!confirm('¿Vincular las '+count(usages(d.id).length)+' de «'+d.name+'» con «'+dest.name+'»?'))return;
     await write(s,m=>detach(m,d.id,dest),d.family!=='merit');break;
    }
-   case 'color':setColor(b.dataset.val);break;
+   case 'recover':recover();break;
+   case 'internal':await fromInternal(s);break;
+   case 'restore':await restoreStyles(s);break;
    case 'emoji':chooseIcon(b.dataset.val,true);break;
    case 'icon':chooseIcon(b.dataset.val,false);break;
    case 'library':catalog();break;
@@ -388,14 +494,14 @@ globalThis.rvRecognition=(()=>{
   e.stopPropagation();const el=e.target;
   if(el.id==='rc32-filter'){session.filter=el.value;list()}
   if(el.id==='rc32-family')editor(el.value,null,null,true);
-  if(el.id==='rc32-scope')scope();
+  if(el.id==='rc34-file'&&el.files[0])fromFile(session,el.files[0]).catch(fail);
  });
  dialog.addEventListener('input',e=>{
   e.stopPropagation();const el=e.target;
   if(session.page==='manager'){if(el.type==='search'){session.query=el.value;list()}return}
   if(session.page==='catalog'){if(el.type==='search')showCatalog(el.value);return}
-  if(el.name==='color')setColor(el.value);
-  if(el.name==='hex')setColor(el.value,false);
+  if(session.page!=='editor')return;
+  if(el.closest('.quality-color-picker'))return;
   if(el.name==='emoji'){
    const val=oneEmoji(el.value);
    session.touch.icon=true;session.type=val?'emoji':'svg';session.value=val||'award';
@@ -403,6 +509,6 @@ globalThis.rvRecognition=(()=>{
   }
   preview();
  });
- return {version:'3.2',draft,revise,detach,scopes};
+ return {version:'3.4',draft,revise,detach,scopes};
 })();
 

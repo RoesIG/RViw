@@ -6,7 +6,7 @@ const rvChronicle=(()=>{
  const s={tab:'story',date:'',type:'',g:'movie',from:'',to:'',limit:35,cal:false,month:''};
  const tabs={story:'Cronología',top:'Tops históricos',reign:'Reinados',compare:'Comparativas'};
  const types={start:'Fundación del archivo histórico',session:'Sesión',vision:'Reproducción',nota:'Valoración',papel:'Interpretación',top:'Top personal',ficha:'Ficha',canje:'Cromo recogido',award:'Trayectoria',legado:'Legado reclamado',ceremonia:'Primera ceremonia',restaurar:'Restauración',fix:'Rectificación',history:'Registro previo'};
- const fields={s:'Nota',manual:'General',initial:'Primera nota',mark:'Al marcar',b:'Vis',p:'Primera impresión',year:'Año',total:'Ponderados',star:'Estrella',classic:'Clásicos',sublime:'Sublimes',count:'Apariciones',actor:'Intérprete',n:'Nombre',merits:'Méritos',cast:'Destacados',reviews:'Reseñas',modes:'Cómputo de series',roles:'Apariciones',qualities:'Cualidades',local:'Cualidades por obra',views:'Reproducciones',countViews:'Total de vistas',episodes:'Capítulos vistos',seasons:'Temporadas',items:'Integrantes',contents:'Colección',seen:'Vista',wait:'Pendiente',credits:'Créditos'};
+ const fields={seriesRun:'Visionado',s:'Nota',manual:'General',initial:'Primera nota',mark:'Al marcar',b:'Vis',p:'Primera impresión',year:'Año',total:'Ponderados',star:'Estrella',classic:'Clásicos',sublime:'Sublimes',count:'Apariciones',actor:'Intérprete',n:'Nombre',merits:'Méritos',cast:'Destacados',reviews:'Reseñas',modes:'Cómputo de series',roles:'Apariciones',qualities:'Cualidades',local:'Cualidades por obra',views:'Reproducciones',countViews:'Total de vistas',episodes:'Capítulos vistos',seasons:'Temporadas',items:'Integrantes',contents:'Colección',seen:'Vista',wait:'Pendiente',credits:'Créditos'};
  const day=t=>rv234Profile.day(new Date(t).toISOString());
  const stop=d=>d?new Date(d+'T23:59:59.999').getTime():Date.now();
  const pos=n=>n?'#'+n:'Fuera';
@@ -30,9 +30,10 @@ const rvChronicle=(()=>{
   for(const f of Object.keys(a)){
    if(!fields[f]||H.eq(a[f],b?.[f])||!b&&(a[f]==null||!a[f]||!a[f].length&&Array.isArray(a[f])))continue;
    if(f==='manual'||f==='mark'||f==='n'&&!b)continue;
+   if(f==='seriesRun'){out.push('Visionado '+a[f]);continue}
    if(f==='episodes'||f==='views'){
     const added=a[f].filter(x=>!b?.[f]?.some(y=>H.eq(x,y)));
-    for(const row of added)out.push(f==='episodes'?'T'+row[0]+' · E'+row[1]+' · '+V.time(row[2],true):'Vista el '+V.time(row,true));
+    for(const row of added)out.push(f==='episodes'?(row[3]>1?'V'+row[3]+' · ':'')+'T'+row[0]+' · E'+row[1]+' · '+V.time(row[2],true):'Vista el '+V.time(row,true));
     if(added.length)continue;
    }
    if(f==='seasons'){
@@ -215,3 +216,4 @@ const rvChronicle=(()=>{
  return {page,person,selector,layer:()=>s.cal,calendar,records};
 })();
 globalThis.rvChronicle=rvChronicle;
+globalThis.rv34History=true;

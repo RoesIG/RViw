@@ -46,9 +46,36 @@ const rv3=(()=>{
   const x=values(c);
   return x.count?`<span class="rv215-score"><span class="rv215-classic">${rv214VisIcon('interpretation')} ${x.classic}</span>${x.sublime?`<span class="rv215-sublime">${rvEvolvingIcon} ${x.sublime}</span>`:''}</span>`:'Sin valorar';
  }
+ function bestSeason(c,work){
+   if(work?.type!=='tv')return null;
+   return rvCleanInterpretations(c.interpretations).filter(x=>x.entryId===work.id&&x.season>0&&x.vis>0)
+     .sort((a,b)=>b.vis-a.vis||a.season-b.season)[0]||null;
+ }
+ function seasonRating(c,work,general){
+   const rows=rv27SeasonRows(work),best=bestSeason(c,work);
+   const map=new Map(rvCleanInterpretations(c.interpretations).filter(x=>x.entryId===work.id).map(x=>[x.season,x.vis]));
+   const season=rows.some(s=>s.number===UI.rv34Season)?UI.rv34Season:null;
+   const active=map.get(season)||0;
+   const pref=c.countModes?.find(x=>x.id===work.id);
+   const generalMode=mode(c,work.id)==='general';
+   const tab=n=>{
+     const v=map.get(n)||0;
+     return `<button type="button" data-action="character-season" data-work="${esc(work.id)}" data-season="${n??''}" aria-pressed="${n===season}">${n===null?'General':'T'+n} ${v?rv215Score(v):'<small>—</small>'}</button>`;
+   };
+   const fallback=!map.get(null)&&best?`<span class="rv34-best">Mejor aparición · T${best.season} ${rv215Score(best.vis)}</span>`:'';
+   const info=pref?(generalMode?'Solo cuenta la general':'Solo cuentan las temporadas'):
+     map.get(null)?'La general tiene prioridad sobre las temporadas':best?'Cuentan las temporadas hasta que valores la general':'Cuenta la general si la valoras. En su ausencia cuentan las temporadas';
+   return `<div class="small-text rv-general-label">${esc(work.title)} ${fallback}</div>
+   <div class="rv34-scope" role="group" aria-label="Valoración del personaje por temporada">${tab(null)}${rows.map(s=>tab(s.number)).join('')}</div>
+   ${rvVisPicker(active,'character-work-vis',`data-work="${esc(work.id)}" data-season="${season??''}"`,20,0).replace('<strong>Valoración</strong>',`<strong>${season?'Temporada '+season:'Serie general'}</strong>`)}
+   <div class="rv34-counts"><small>${info} en los Tops.</small>
+   <button class="btn small outline" data-action="rv-interpret" data-id="${esc(work.id)}">Cómputo y variantes</button>
+   <button class="btn small ghost" data-action="rv214-character-general">Ver perfil global</button></div>${general}`;
+ }
  function rating(c,work){
   const v=values(c),general=`<div class="h3-totals">${rvActorScore(v)}<small>${rvPlural(v.count,'aparición valorada','apariciones valoradas')}</small></div>`;
   if(!work)return general;
+  if(work.type==='tv'&&rv27SeasonRows(work).length)return seasonRating(c,work,general);
   const n=c.interpretations?.find(x=>x.entryId===work.id&&x.season===null)?.vis||0;
   return `<div class="small-text rv-general-label">${esc(work.title)} · ${work.type==='tv'?'Serie general':'Aparición'}</div>${rvVisPicker(n,'character-work-vis',`data-work="${esc(work.id)}"`,20,0)}
     <button class="btn small ghost" data-action="rv214-character-general">Ver perfil global</button>
@@ -86,7 +113,7 @@ const rv3=(()=>{
     seen:!!e.watched,wait:!!e.pending,views:rv210ViewingDates(e),countViews:e.watchCount||0,
     merits:[...(e.meritFixed||[]),...(e.meritCustom||[]).map(q=>q.name)],
     cast:e.featuredCharacters||[],reviews:(e.reviews||[]).map(r=>signature(r)),
-    ...(tv?{episodes:rv233Views(e).map(x=>[x.season,x.episode,x.at]),
+    ...(tv?{...(e.seriesRun?{seriesRun:e.seriesRun}:{}),episodes:rv233Views(e).map(x=>[x.season,x.episode,x.at,...(x.run>1?[x.run]:[])]),
     seasons:q.seasons.map(x=>[x.number,x.rating,x.effective,x.firstImpression,x.initial,x.badges,signature(x.review),
      Object.entries(x.notes).map(([id,n])=>[id,n.rating,signature(n.review||'')])])}:{})
    };
@@ -144,15 +171,19 @@ const rv3=(()=>{
   check(h?.format===1&&dateOK(h.start)&&dateOK(h.last)&&h.last>=h.start&&typeof h.uid==='string');
   check(h.base&&h.seed&&arr(h.sessions)&&arr(h.awards)&&arr(h.events)&&arr(h.favorites)&&h.prefs&&Number.isSafeInteger(h.rev)&&h.rev>=0);
   let last=h.start;
+  // Los eventos guardan solo los campos modificados. El visionado puede venir de un evento anterior.
+  const runs=new Map();
   function rows(d){
    check(arr(d));
    for(const [k,r] of d){
     check(typeof k==='string'&&[...H.types,'list','collection'].includes(group(k))&&ref(k));
-    if(r===null)continue;
+    if(r===null){runs.delete(k);continue}
     check(typeof r==='object'&&!arr(r));
     if(r.n!==undefined)check(typeof r.n==='string');
     for(const f of ['views','roles','modes','episodes','seasons','reviews','merits','qualities','creditsList'])if(f in r)check(arr(r[f]));
-    if(r.episodes)check(r.episodes.every(x=>arr(x)&&Number.isFinite(Date.parse(x[2]))));
+    if(r.seriesRun!=null)check(Number.isSafeInteger(r.seriesRun)&&r.seriesRun>=1&&r.seriesRun<=1000000);
+    if(r.seriesRun!=null)runs.set(k,r.seriesRun);
+    if(r.episodes)check(r.episodes.every(x=>arr(x)&&Number.isFinite(Date.parse(x[2]))&&(x[3]==null||Number.isSafeInteger(x[3])&&x[3]>0&&x[3]<=(runs.get(k)||1))));
     if(r.views)check(r.views.every(x=>Number.isFinite(Date.parse(x))));
     if(r.seasons)check(r.seasons.every(x=>arr(x)&&arr(x[7])));
     if(r.roles)check(r.roles.every(x=>arr(x)&&typeof x[0]==='string'));
@@ -266,7 +297,7 @@ const rv3=(()=>{
   return null;
  }
  function classify(d){
-  if(d.some(([,v])=>v&&(v.views||v.episodes)))return 'vision';
+  if(d.some(([,v])=>v&&(v.views||v.episodes||v.seriesRun)))return 'vision';
   if(d.some(([,v])=>v&&(v.s!==undefined||v.p!==undefined||v.b!==undefined||v.seasons)))return 'nota';
   if(d.some(([k])=>['character','actor'].includes(group(k))))return 'papel';
   if(d.some(([k])=>group(k)==='list'))return 'top';
@@ -409,7 +440,7 @@ const rv3=(()=>{
    }).catch(()=>{});
   }
  }
- function download(raw,name='RViw_Biblioteca_3.3.2'){
+ function download(raw,name='RViw_Biblioteca_3.4'){
   const data={...raw,settings:{demo:false}};
   const content=JSON.stringify(data);
   // El sello detecta copias truncadas o modificadas, no autentica al autor.
@@ -459,10 +490,10 @@ const rv3=(()=>{
   input.onchange=async()=>{try{const f=input.files[0];if(f)await restore(JSON.parse(await f.text()))}catch(e){toast('No se pudo importar. '+e.message)}};
   input.click();
  };
- return {visual:true,found,boot,ready,live,values,effective,characters,works,countsRow,actorCompare,owner,modePicker,setMode,compact,rating,snapshot,editing,persist,clock,schedule,
+ return {visual:true,found,boot,ready,live,values,effective,characters,works,countsRow,actorCompare,owner,modePicker,setMode,compact,rating,bestSeason,snapshot,editing,persist,clock,schedule,
    update,info,download,restore,verify,validate,commit,token,event,signature,isBlocked:()=>blocked,cachePhotos,tick};
 })();
 globalThis.rv3=rv3;
 globalThis.rv32Backup=true;
 
-globalThis.rv332Backup=true;
+globalThis.rv34Backup=true;
